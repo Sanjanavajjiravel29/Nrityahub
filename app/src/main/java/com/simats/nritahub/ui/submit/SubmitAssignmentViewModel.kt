@@ -22,6 +22,8 @@ class SubmitAssignmentViewModel(
     private val _uiState = MutableStateFlow(SubmitAssignmentUiState())
     val uiState: StateFlow<SubmitAssignmentUiState> = _uiState.asStateFlow()
 
+    private var appContentResolver: android.content.ContentResolver? = null
+
     init {
         loadAssignedHomework()
     }
@@ -69,6 +71,7 @@ class SubmitAssignmentViewModel(
 
     fun onSelectHomework(homeworkId: Int) {
         val item = _uiState.value.homeworkList.find { it.id == homeworkId } ?: return
+        _uiState.update { it.copy(successMessage = null, errorMessage = null) }
         selectHomeworkItem(item)
     }
 
@@ -85,17 +88,17 @@ class SubmitAssignmentViewModel(
         val subtitle = item.description?.takeIf { it.isNotBlank() }
             ?: "Let $instructorName see what you've been working on. This is a space for learning, not comparison."
 
-        _uiState.update {
-            it.copy(
+        _uiState.update { current ->
+            current.copy(
                 selectedHomeworkId = item.id,
                 selectedHomework = item,
                 title = item.title,
                 badgeText = badge,
                 subtitle = subtitle,
                 submitButtonText = buttonText,
-                submissionStatus = if (item.isSubmitted == true) item.mySubmission?.status ?: "Submitted" else null,
+                submissionStatus = if (item.isSubmitted == true) item.mySubmission?.status ?: "Submitted" else current.submissionStatus,
                 errorMessage = null,
-                successMessage = null
+                successMessage = current.successMessage
             )
         }
 
@@ -115,7 +118,10 @@ class SubmitAssignmentViewModel(
                     reviewedNextStep = null,
                     reviewedAt = null,
                     reviewedChecklist = emptyList(),
-                    hasReview = false
+                    hasReview = false,
+                    aiAnalysis = null,
+                    isAiValidated = false,
+                    showAiSnapshotModal = false
                 )
             }
         }
@@ -138,11 +144,17 @@ class SubmitAssignmentViewModel(
                         instructorNote = sub.studentNote ?: current.instructorNote,
                         isFileAttached = !sub.fileName.isNullOrBlank() || !sub.videoUrl.isNullOrBlank(),
                         attachedFileName = sub.fileName ?: sub.videoUrl ?: current.attachedFileName,
-                        attachedFileDetails = sub.fileDetails ?: "Submitted practice recording"
+                        attachedFileDetails = sub.fileDetails ?: "Submitted practice recording",
+                        aiAnalysis = sub.aiAnalysis,
+                        isAiValidated = sub.aiAnalysis != null && (sub.hasReview == true || sub.status == "Reviewed")
                     )
                 }
             }
         }
+    }
+
+    fun onToggleAiSnapshotModal(show: Boolean) {
+        _uiState.update { it.copy(showAiSnapshotModal = show) }
     }
 
     fun onInstructorNoteChanged(note: String) {
@@ -158,43 +170,121 @@ class SubmitAssignmentViewModel(
     }
 
     fun onFilePicked(context: Context, uri: Uri) {
+        appContentResolver = context.applicationContext.contentResolver
         viewModelScope.launch {
             try {
                 val fileData = withContext(Dispatchers.IO) {
                     var name = "practice_recording.mp4"
-                    var size: Long = 0
-                    context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-                        if (cursor.moveToFirst()) {
-                            val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                            val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
-                            if (nameIdx != -1) name = cursor.getString(nameIdx) ?: name
-                            if (sizeIdx != -1) size = cursor.getLong(sizeIdx)
+                    var size: Long = -1L
+
+                    try {
+                        context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                            if (cursor.moveToFirst()) {
+                                val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                                val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                                if (nameIdx != -1) name = cursor.getString(nameIdx) ?: name
+                                if (sizeIdx != -1 && !cursor.isNull(sizeIdx)) size = cursor.getLong(sizeIdx)
+                            }
                         }
+                    } catch (_: Exception) {}
+
+                    if (size <= 0L) {
+                        try {
+                            context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
+                                size = pfd.statSize
+                            }
+                        } catch (_: Exception) {}
                     }
-                    val mime = context.contentResolver.getType(uri) ?: "video/mp4"
-                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    val sizeFormatted = if (size > 0) {
-                        "${size / (1024 * 1024)} MB"
-                    } else {
-                        "${(bytes?.size ?: 0) / 1024} KB"
+
+                    val rawMime = context.contentResolver.getType(uri)
+                    val mime = rawMime ?: when {
+                        name.endsWith(".mp4", ignoreCase = true) -> "video/mp4"
+                        name.endsWith(".mov", ignoreCase = true) -> "video/quicktime"
+                        name.endsWith(".pdf", ignoreCase = true) -> "application/pdf"
+                        name.endsWith(".mkv", ignoreCase = true) -> "video/x-matroska"
+                        name.endsWith(".webm", ignoreCase = true) -> "video/webm"
+                        name.endsWith(".avi", ignoreCase = true) -> "video/x-msvideo"
+                        name.endsWith(".3gp", ignoreCase = true) -> "video/3gpp"
+                        else -> "video/mp4"
                     }
-                    Triple(name, "$sizeFormatted · Ready to submit", bytes to mime)
+
+                    Triple(name, size, mime)
                 }
 
+                val fileName = fileData.first
+                val fileSize = fileData.second
+                val mimeType = fileData.third
+
+                // MIME type validation: video or PDF
+                val isVideo = mimeType.startsWith("video/", ignoreCase = true) ||
+                        fileName.endsWith(".mp4", ignoreCase = true) ||
+                        fileName.endsWith(".mov", ignoreCase = true) ||
+                        fileName.endsWith(".mkv", ignoreCase = true) ||
+                        fileName.endsWith(".webm", ignoreCase = true) ||
+                        fileName.endsWith(".avi", ignoreCase = true) ||
+                        fileName.endsWith(".3gp", ignoreCase = true)
+
+                val isDocument = mimeType.equals("application/pdf", ignoreCase = true) ||
+                        fileName.endsWith(".pdf", ignoreCase = true)
+
+                if (!isVideo && !isDocument) {
+                    _uiState.update {
+                        it.copy(
+                            isFileAttached = false,
+                            attachedFileName = "",
+                            attachedFileDetails = "",
+                            selectedFileUri = null,
+                            selectedFileLength = 0L,
+                            errorMessage = "Unsupported file format. Please select a video recording (MP4, MOV) or PDF document."
+                        )
+                    }
+                    return@launch
+                }
+
+                // File size check: Maximum 100 MB
+                val maxUploadSizeBytes = 100L * 1024L * 1024L
+                if (fileSize > maxUploadSizeBytes) {
+                    val sizeFormatted = "${fileSize / (1024 * 1024)} MB"
+                    _uiState.update {
+                        it.copy(
+                            isFileAttached = false,
+                            attachedFileName = "",
+                            attachedFileDetails = "",
+                            selectedFileUri = null,
+                            selectedFileLength = 0L,
+                            errorMessage = "Selected file ($sizeFormatted) exceeds the maximum upload limit of 100 MB. Please choose a smaller recording."
+                        )
+                    }
+                    return@launch
+                }
+
+                val sizeFormatted = if (fileSize > 0L) {
+                    "${fileSize / (1024 * 1024)} MB"
+                } else {
+                    "Ready to submit"
+                }
+
+                // Safely update state without loading any video bytes into RAM
                 _uiState.update {
                     it.copy(
                         isFileAttached = true,
-                        attachedFileName = fileData.first,
-                        attachedFileDetails = fileData.second,
+                        attachedFileName = fileName,
+                        attachedFileDetails = "$sizeFormatted · Ready to submit",
                         selectedFileUri = uri,
-                        selectedFileBytes = fileData.third.first,
-                        selectedFileMimeType = fileData.third.second,
-                        errorMessage = null
+                        selectedFileLength = fileSize,
+                        selectedFileBytes = null,
+                        selectedFileMimeType = mimeType,
+                        errorMessage = null,
+                        uploadProgress = 0f,
+                        uploadProgressText = null
                     )
                 }
             } catch (e: Exception) {
                 _uiState.update {
-                    it.copy(errorMessage = "Failed to load selected file: ${e.localizedMessage}")
+                    it.copy(
+                        isFileAttached = false,
+                        errorMessage = "Failed to access selected file: ${e.localizedMessage ?: "File could not be opened."}"
+                    )
                 }
             }
         }
@@ -207,16 +297,21 @@ class SubmitAssignmentViewModel(
                 attachedFileName = "",
                 attachedFileDetails = "",
                 selectedFileUri = null,
+                selectedFileLength = 0L,
                 selectedFileBytes = null,
                 selectedFileMimeType = null,
+                uploadProgress = 0f,
+                uploadProgressText = null,
                 navigationEvent = SubmitAssignmentNavigationEvent.RemoveFileClicked
             )
         }
     }
 
-    fun onSubmitClicked() {
+    fun onSubmitClicked(contentResolver: android.content.ContentResolver? = null) {
         val currentState = _uiState.value
         val homework = currentState.selectedHomework
+
+        if (currentState.isSubmitting) return
 
         if (homework == null) {
             _uiState.update { it.copy(errorMessage = "Please select an assigned homework to submit.") }
@@ -234,9 +329,19 @@ class SubmitAssignmentViewModel(
         }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isSubmitting = true, errorMessage = null, successMessage = null) }
+            _uiState.update {
+                it.copy(
+                    isSubmitting = true,
+                    errorMessage = null,
+                    successMessage = null,
+                    uploadProgress = 0.05f,
+                    uploadProgressText = "Preparing upload..."
+                )
+            }
 
             val topic = homework.topic ?: homework.title
+            val resolver = contentResolver ?: appContentResolver
+
             val result = homeworkRepository.submitHomework(
                 homeworkId = homework.id,
                 batchId = homework.batchId,
@@ -244,27 +349,52 @@ class SubmitAssignmentViewModel(
                 studentNote = currentState.instructorNote.takeIf { it.isNotBlank() },
                 fileName = currentState.attachedFileName.takeIf { it.isNotBlank() },
                 fileDetails = currentState.attachedFileDetails.takeIf { it.isNotBlank() },
-                videoUrl = if (currentState.selectedFileBytes == null) currentState.attachedFileName.takeIf { it.isNotBlank() } else null,
-                fileBytes = currentState.selectedFileBytes,
-                mimeType = currentState.selectedFileMimeType
+                videoUrl = if (currentState.selectedFileUri == null) currentState.attachedFileName.takeIf { it.isNotBlank() } else null,
+                contentResolver = resolver,
+                contentUri = currentState.selectedFileUri,
+                fileLength = currentState.selectedFileLength,
+                mimeType = currentState.selectedFileMimeType,
+                onProgress = { progress ->
+                    viewModelScope.launch(Dispatchers.Main) {
+                        if (progress in 0f..1f) {
+                            val percent = (progress * 100).toInt()
+                            _uiState.update {
+                                it.copy(
+                                    uploadProgress = progress,
+                                    uploadProgressText = if (percent >= 100) "Processing on server..." else "Uploading $percent%"
+                                )
+                            }
+                        } else {
+                            _uiState.update {
+                                it.copy(
+                                    uploadProgress = 0.5f,
+                                    uploadProgressText = "Uploading recording..."
+                                )
+                            }
+                        }
+                    }
+                }
             )
 
             result.onSuccess { response ->
                 _uiState.update {
                     it.copy(
                         isSubmitting = false,
+                        uploadProgress = 1f,
+                        uploadProgressText = null,
                         submissionStatus = response.submission?.status ?: "Pending",
-                        successMessage = "Your practice submission was sent to ${homework.instructorName ?: "your instructor"} successfully!",
+                        successMessage = "Your practice submission was sent to ${homework.instructorName ?: "your instructor"} successfully! Status: Submitted · Pending Review.",
                         navigationEvent = SubmitAssignmentNavigationEvent.SubmittedToInstructor
                     )
                 }
-                // Reload homework assignments so the is_submitted flag is updated
                 loadAssignedHomework()
             }.onFailure { error ->
                 _uiState.update {
                     it.copy(
                         isSubmitting = false,
-                        errorMessage = error.localizedMessage ?: "Failed to submit practice. Please try again."
+                        uploadProgress = 0f,
+                        uploadProgressText = null,
+                        errorMessage = error.localizedMessage ?: "Failed to upload practice recording. Please check your connection and try again."
                     )
                 }
             }

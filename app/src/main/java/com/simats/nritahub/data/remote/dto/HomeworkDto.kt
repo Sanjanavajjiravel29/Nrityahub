@@ -88,6 +88,18 @@ data class HomeworkItemDto(
     @SerializedName("reference_media_full_url")
     val referenceMediaFullUrl: String? = null,
 
+    @SerializedName("reference_id")
+    val referenceId: Int? = null,
+
+    @SerializedName("is_ai_evaluable")
+    val isAiEvaluable: Boolean? = false,
+
+    @SerializedName("reference_video_full_url")
+    val referenceVideoFullUrl: String? = null,
+
+    @SerializedName("reference")
+    val reference: ReferenceVideoDto? = null,
+
     @SerializedName("is_submitted")
     val isSubmitted: Boolean? = false,
 
@@ -135,7 +147,13 @@ data class CreateHomeworkRequest(
     val referenceMediaUrl: String? = null,
 
     @SerializedName("reference_type")
-    val referenceType: String? = "video"
+    val referenceType: String? = "video",
+
+    @SerializedName("reference_id")
+    val referenceId: Int? = null,
+
+    @SerializedName("is_ai_evaluable")
+    val isAiEvaluable: Boolean? = false
 )
 
 /**
@@ -247,7 +265,64 @@ data class SubmissionItemDto(
     val checklistItems: List<ChecklistItemDto>? = null,
 
     @SerializedName("has_review")
-    val hasReview: Boolean? = false
+    val hasReview: Boolean? = false,
+
+    @SerializedName("ai_analysis")
+    val aiAnalysis: AiMovementAnalysisDto? = null
+)
+
+/**
+ * Structured AI movement analysis evaluation returned by `homework/get_ai_analysis.php`
+ * and embedded in `SubmissionItemDto`.
+ */
+data class AiMovementAnalysisDto(
+    @SerializedName("id")
+    val id: Int,
+
+    @SerializedName("submission_id")
+    val submissionId: Int? = null,
+
+    @SerializedName("reference_id")
+    val referenceId: Int? = null,
+
+    @SerializedName("status")
+    val status: String = "QUEUED",
+
+    @SerializedName("overall_score")
+    val overallScore: Float? = null,
+
+    @SerializedName("posture_score")
+    val postureScore: Float? = null,
+
+    @SerializedName("aramandi_score")
+    val aramandiScore: Float? = null,
+
+    @SerializedName("arm_alignment_score")
+    val armAlignmentScore: Float? = null,
+
+    @SerializedName("stability_score")
+    val stabilityScore: Float? = null,
+
+    @SerializedName("timing_sync_score")
+    val timingSyncScore: Float? = null,
+
+    @SerializedName("strengths")
+    val strengths: List<String> = emptyList(),
+
+    @SerializedName("areas_for_improvement")
+    val areasForImprovement: List<String> = emptyList(),
+
+    @SerializedName("comparison_snapshot_url")
+    val comparisonSnapshotUrl: String? = null,
+
+    @SerializedName("comparison_snapshot_full_url")
+    val comparisonSnapshotFullUrl: String? = null,
+
+    @SerializedName("error_message")
+    val errorMessage: String? = null,
+
+    @SerializedName("completed_at")
+    val completedAt: String? = null
 )
 
 /**

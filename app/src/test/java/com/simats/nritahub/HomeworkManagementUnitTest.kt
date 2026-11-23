@@ -5,6 +5,7 @@ import com.simats.nritahub.data.remote.dto.ChecklistItemDto
 import com.simats.nritahub.data.remote.dto.CreateHomeworkRequest
 import com.simats.nritahub.data.remote.dto.HomeworkItemDto
 import com.simats.nritahub.data.remote.dto.HomeworkListResponse
+import com.simats.nritahub.data.remote.dto.ReferenceVideoDto
 import com.simats.nritahub.data.remote.dto.ReviewSubmissionRequest
 import com.simats.nritahub.data.remote.dto.SubmissionDetailsResponse
 import com.simats.nritahub.data.remote.dto.SubmissionsListResponse
@@ -282,6 +283,46 @@ class HomeworkManagementUnitTest {
     }
 
     @Test
+    fun testSubmitAssignmentUiStateStreamingProgress() {
+        var state = SubmitAssignmentUiState(
+            isFileAttached = true,
+            attachedFileName = "practice_large.mp4",
+            selectedFileLength = 75_000_000L,
+            isConsentChecked = true
+        )
+
+        // Upload starts
+        state = state.copy(
+            isSubmitting = true,
+            uploadProgress = 0.35f,
+            uploadProgressText = "Uploading: 35%"
+        )
+        assertTrue(state.isSubmitting)
+        assertEquals(0.35f, state.uploadProgress, 0.001f)
+        assertEquals("Uploading: 35%", state.uploadProgressText)
+
+        // Upload reaches 100%
+        state = state.copy(
+            uploadProgress = 1.0f,
+            uploadProgressText = "Processing on server..."
+        )
+        assertEquals(1.0f, state.uploadProgress, 0.001f)
+        assertEquals("Processing on server...", state.uploadProgressText)
+
+        // Upload completes
+        state = state.copy(
+            isSubmitting = false,
+            uploadProgress = 0f,
+            uploadProgressText = null,
+            successMessage = "Practice submitted successfully!"
+        )
+        assertFalse(state.isSubmitting)
+        assertEquals(0f, state.uploadProgress, 0.001f)
+        assertNull(state.uploadProgressText)
+        assertEquals("Practice submitted successfully!", state.successMessage)
+    }
+
+    @Test
     fun testReviewPracticeUiStateChecklistToggle() {
         val initialItems = listOf(
             ChecklistItem("1", "Anga Shuddham", "Posture", isChecked = false),
@@ -324,6 +365,270 @@ class HomeworkManagementUnitTest {
         // Dismiss dialog
         state = state.copy(showCreateHomeworkDialog = false)
         assertFalse(state.showCreateHomeworkDialog)
+    }
+
+    @Test
+    fun testReviewPracticeUiStateVideoPlayback() {
+        var state = ReviewPracticeUiState(
+            selectedSubmissionId = 14,
+            fileName = "video_20261117_130101.mp4",
+            videoUrl = "uploads/submissions/sub_20_868d5e5dee4899ef.mp4",
+            videoFullUrl = "https://headcount-briskly-mockup.ngrok-free.dev/nrityahub_backend/uploads/submissions/sub_20_868d5e5dee4899ef.mp4"
+        )
+
+        assertEquals(14, state.selectedSubmissionId)
+        assertEquals("video_20261117_130101.mp4", state.fileName)
+        assertNotNull(state.videoFullUrl)
+        assertTrue(state.videoFullUrl!!.contains("uploads/submissions/sub_20_868d5e5dee4899ef.mp4"))
+    }
+
+    @Test
+    fun testReferenceVideoDtoParsing() {
+        val json = """
+            {
+                "id": 1,
+                "title": "Tatta Adavu - Steps 1 to 4",
+                "category": "Tatta Adavu",
+                "description": "Foundational flat-foot rhythmic stamping technique.",
+                "sollukattu": "Tai Ya Tai Hi, Tai Hi Tai Hi",
+                "difficulty_level": "Beginner",
+                "video_path": "uploads/references/ref_tatta_adavu_demo.mp4",
+                "video_filename": "ref_tatta_adavu_demo.mp4",
+                "file_size": 5115801,
+                "mime_type": "video/mp4",
+                "reference_type": "ADMIN_COMMON",
+                "batch_id": null,
+                "status": "Active"
+            }
+        """.trimIndent()
+
+        val ref = gson.fromJson(json, ReferenceVideoDto::class.java)
+        assertEquals(1, ref.id)
+        assertEquals("Tatta Adavu - Steps 1 to 4", ref.title)
+        assertEquals("Tatta Adavu", ref.category)
+        assertEquals("Tai Ya Tai Hi, Tai Hi Tai Hi", ref.sollukattu)
+        assertEquals("ADMIN_COMMON", ref.referenceType)
+        assertEquals("Active", ref.status)
+        assertNull(ref.batchId)
+    }
+
+    @Test
+    fun testCreateHomeworkRequestSerializationWithReference() {
+        val request = CreateHomeworkRequest(
+            batchId = 1,
+            title = "Tatta Adavu Speed Test",
+            topic = "Tatta Adavu",
+            description = "Maintain steady araimandi in 3 speeds",
+            dueDate = "2026-11-25",
+            referenceId = 1,
+            isAiEvaluable = true
+        )
+
+        val json = gson.toJson(request)
+        assertTrue(json.contains("\"reference_id\":1"))
+        assertTrue(json.contains("\"is_ai_evaluable\":true"))
+        assertTrue(json.contains("\"batch_id\":1"))
+    }
+
+    @Test
+    fun testHomeworkItemDtoNestedReferenceParsing() {
+        val json = """
+            {
+                "id": 10,
+                "batch_id": 1,
+                "instructor_id": 11,
+                "title": "Tatta Adavu Posture & Rhythm",
+                "topic": "Tatta Adavu Step 1-4",
+                "description": "Maintain steady araimandi in three speeds",
+                "due_date": "2026-11-25",
+                "reference_id": 1,
+                "is_ai_evaluable": true,
+                "reference_video_full_url": "http://localhost/nrityahub_backend/uploads/references/ref_tatta_adavu_demo.mp4",
+                "reference": {
+                    "id": 1,
+                    "title": "Tatta Adavu - Steps 1 to 4",
+                    "category": "Tatta Adavu",
+                    "sollukattu": "Tai Ya Tai Hi, Tai Hi Tai Hi",
+                    "difficulty_level": "Beginner",
+                    "status": "Active"
+                }
+            }
+        """.trimIndent()
+
+        val hw = gson.fromJson(json, HomeworkItemDto::class.java)
+        assertEquals(10, hw.id)
+        assertEquals(1, hw.referenceId)
+        assertEquals(true, hw.isAiEvaluable)
+        assertNotNull(hw.reference)
+        assertEquals("Tatta Adavu - Steps 1 to 4", hw.reference?.title)
+        assertEquals("Tai Ya Tai Hi, Tai Hi Tai Hi", hw.reference?.sollukattu)
+    }
+
+    @Test
+    fun testReviewPracticeUiStateReferenceManagement() {
+        var state = ReviewPracticeUiState()
+        assertFalse(state.isAiEvaluable)
+        assertNull(state.selectedReferenceId)
+        assertTrue(state.availableReferenceVideos.isEmpty())
+
+        state = state.copy(
+            isAiEvaluable = true,
+            selectedReferenceId = 1
+        )
+        assertTrue(state.isAiEvaluable)
+        assertEquals(1, state.selectedReferenceId)
+    }
+
+    @Test
+    fun testAiMovementAnalysisDtoParsing() {
+        val json = """
+            {
+                "id": 1,
+                "submission_id": 19,
+                "reference_id": 3,
+                "status": "COMPLETED",
+                "overall_score": 78.5,
+                "posture_score": 82.0,
+                "aramandi_score": 75.0,
+                "arm_alignment_score": 80.0,
+                "stability_score": 70.0,
+                "timing_sync_score": 85.0,
+                "strengths": [
+                    "Strong erect spine posture maintained",
+                    "Good arm height alignment at shoulder level"
+                ],
+                "areas_for_improvement": [
+                    "Increase knee turnout angle in Araimandi",
+                    "Maintain steady foot placement rhythm"
+                ],
+                "comparison_snapshot_url": "uploads/ai_reports/comp_sub_19.jpg",
+                "comparison_snapshot_full_url": "http://localhost/nrityahub_backend/uploads/ai_reports/comp_sub_19.jpg",
+                "completed_at": "2026-11-20 09:30:00"
+            }
+        """.trimIndent()
+
+        val ai = gson.fromJson(json, com.simats.nritahub.data.remote.dto.AiMovementAnalysisDto::class.java)
+        assertEquals(1, ai.id)
+        assertEquals(19, ai.submissionId)
+        assertEquals("COMPLETED", ai.status)
+        assertEquals(78.5f, ai.overallScore ?: 0f, 0.01f)
+        assertEquals(82.0f, ai.postureScore ?: 0f, 0.01f)
+        assertEquals(75.0f, ai.aramandiScore ?: 0f, 0.01f)
+        assertEquals(80.0f, ai.armAlignmentScore ?: 0f, 0.01f)
+        assertEquals(2, ai.strengths.size)
+        assertEquals("Strong erect spine posture maintained", ai.strengths[0])
+        assertEquals("uploads/ai_reports/comp_sub_19.jpg", ai.comparisonSnapshotUrl)
+        assertEquals("http://localhost/nrityahub_backend/uploads/ai_reports/comp_sub_19.jpg", ai.comparisonSnapshotFullUrl)
+    }
+
+    @Test
+    fun testSubmissionItemDtoWithAiAnalysisParsing() {
+        val json = """
+            {
+                "id": 19,
+                "homework_id": 11,
+                "student_id": 20,
+                "student_name": "Ananya Rao",
+                "topic": "1 - 8 steps",
+                "status": "Reviewed",
+                "submitted_at": "2026-11-19 14:00:00",
+                "ai_analysis": {
+                    "id": 1,
+                    "submission_id": 19,
+                    "status": "COMPLETED",
+                    "overall_score": 78.5,
+                    "posture_score": 82.0,
+                    "aramandi_score": 75.0,
+                    "arm_alignment_score": 80.0,
+                    "stability_score": 70.0,
+                    "timing_sync_score": 85.0,
+                    "strengths": ["Good spine alignment"],
+                    "areas_for_improvement": ["Deeper araimandi"],
+                    "comparison_snapshot_url": "uploads/ai_reports/comp_sub_19.jpg"
+                }
+            }
+        """.trimIndent()
+
+        val sub = gson.fromJson(json, com.simats.nritahub.data.remote.dto.SubmissionItemDto::class.java)
+        assertEquals(19, sub.id)
+        assertNotNull(sub.aiAnalysis)
+        assertEquals("COMPLETED", sub.aiAnalysis?.status)
+        assertEquals(78.5f, sub.aiAnalysis?.overallScore ?: 0f, 0.01f)
+    }
+
+    @Test
+    fun testUiStatesAiAnalysisHolding() {
+        val ai = com.simats.nritahub.data.remote.dto.AiMovementAnalysisDto(
+            id = 1,
+            submissionId = 19,
+            status = "COMPLETED",
+            overallScore = 80f
+        )
+
+        // ReviewPracticeUiState
+        var reviewState = ReviewPracticeUiState(aiAnalysis = ai, showAiSnapshotModal = false)
+        assertEquals(80f, reviewState.aiAnalysis?.overallScore ?: 0f, 0.01f)
+        assertFalse(reviewState.showAiSnapshotModal)
+        reviewState = reviewState.copy(showAiSnapshotModal = true)
+        assertTrue(reviewState.showAiSnapshotModal)
+
+        // SubmitAssignmentUiState
+        var submitState = SubmitAssignmentUiState(aiAnalysis = ai, isAiValidated = true, showAiSnapshotModal = false)
+        assertEquals(80f, submitState.aiAnalysis?.overallScore ?: 0f, 0.01f)
+        assertTrue(submitState.isAiValidated)
+        submitState = submitState.copy(showAiSnapshotModal = true)
+        assertTrue(submitState.showAiSnapshotModal)
+    }
+
+    @Test
+    fun testParseStudentReviewDeduplicationAndSeparation() {
+        // Feedback with prepended AI strengths and instructor comment
+        val reviewedFeedback = "AI Strengths: Wide knee turnout in Araimandi.\nYour rhythm is steady! Keep shoulders relaxed."
+        val reviewedNextStep = "Hold Araimandi for 2 minutes daily in front of a mirror."
+        val aiStrengths = listOf("Wide knee turnout in Araimandi.", "Erect spine maintained.")
+        val aiImprovements = listOf(
+            "Hold Araimandi for 2 minutes daily in front of a mirror.", // Duplicate with nextStep
+            "Lift elbows to shoulder line during transitions."
+        )
+
+        val result = com.simats.nritahub.ui.submit.parseStudentReview(
+            reviewedFeedback = reviewedFeedback,
+            reviewedNextStep = reviewedNextStep,
+            aiStrengths = aiStrengths,
+            aiImprovements = aiImprovements
+        )
+
+        // 1. Instructor comment must not contain "AI Strengths:" line
+        assertEquals("Your rhythm is steady! Keep shoulders relaxed.", result.instructorComment)
+
+        // 2. Actionable next step is preserved
+        assertEquals("Hold Araimandi for 2 minutes daily in front of a mirror.", result.actionableNextStep)
+
+        // 3. AI Strengths deduplicated
+        assertEquals(2, result.approvedAiStrengths.size)
+        assertTrue(result.approvedAiStrengths.contains("Wide knee turnout in Araimandi"))
+        assertTrue(result.approvedAiStrengths.contains("Erect spine maintained"))
+
+        // 4. Duplicate next step removed from AI improvements
+        assertEquals(1, result.approvedAiImprovements.size)
+        assertEquals("Lift elbows to shoulder line during transitions", result.approvedAiImprovements[0])
+    }
+
+    @Test
+    fun testStudentNoteNotMixedWithInstructorComment() {
+        val studentNote = "Steps feel much easier now! Thalam is good."
+        val instructorFeedback = "Wonderful footwork! Keep your heels grounded."
+
+        val result = com.simats.nritahub.ui.submit.parseStudentReview(
+            reviewedFeedback = instructorFeedback,
+            reviewedNextStep = "Practice step 4",
+            aiStrengths = emptyList(),
+            aiImprovements = emptyList()
+        )
+
+        // Instructor comment must match instructor feedback exactly and never contain student's note
+        assertEquals(instructorFeedback, result.instructorComment)
+        assertFalse(result.instructorComment.contains(studentNote))
     }
 }
 

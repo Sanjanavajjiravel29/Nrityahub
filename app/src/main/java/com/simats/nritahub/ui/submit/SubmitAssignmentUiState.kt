@@ -37,6 +37,9 @@ data class SubmitAssignmentUiState(
     val selectedFileUri: Uri? = null,
     val selectedFileBytes: ByteArray? = null,
     val selectedFileMimeType: String? = null,
+    val selectedFileLength: Long = 0L,
+    val uploadProgress: Float = 0f,
+    val uploadProgressText: String? = null,
 
     // Submission Status & Instructor Review
     val submissionStatus: String? = null, // e.g. "Pending", "Reviewed"
@@ -45,7 +48,12 @@ data class SubmitAssignmentUiState(
     val reviewedNextStep: String? = null,
     val reviewedAt: String? = null,
     val reviewedChecklist: List<ChecklistItemDto> = emptyList(),
-    val hasReview: Boolean = false
+    val hasReview: Boolean = false,
+
+    // AI Movement Analysis
+    val aiAnalysis: com.simats.nritahub.data.remote.dto.AiMovementAnalysisDto? = null,
+    val isAiValidated: Boolean = false,
+    val showAiSnapshotModal: Boolean = false
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -85,6 +93,9 @@ data class SubmitAssignmentUiState(
         if (reviewedAt != other.reviewedAt) return false
         if (reviewedChecklist != other.reviewedChecklist) return false
         if (hasReview != other.hasReview) return false
+        if (aiAnalysis != other.aiAnalysis) return false
+        if (isAiValidated != other.isAiValidated) return false
+        if (showAiSnapshotModal != other.showAiSnapshotModal) return false
 
         return true
     }
@@ -119,6 +130,9 @@ data class SubmitAssignmentUiState(
         result = 31 * result + (reviewedAt?.hashCode() ?: 0)
         result = 31 * result + reviewedChecklist.hashCode()
         result = 31 * result + hasReview.hashCode()
+        result = 31 * result + (aiAnalysis?.hashCode() ?: 0)
+        result = 31 * result + isAiValidated.hashCode()
+        result = 31 * result + showAiSnapshotModal.hashCode()
         return result
     }
 }

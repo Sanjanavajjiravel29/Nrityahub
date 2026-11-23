@@ -35,6 +35,7 @@ data class AdministratorDashboardUiState(
     val overdueAmountText: String = "Overdue ₹12,000",
     val attentionTitle: String = "Admin Quick Controls",
     val attentionItems: List<AttentionItem> = listOf(
+        AttentionItem("Reference Video Library", "Foundation Adavu demonstration videos & AI references", "reference_library"),
         AttentionItem("Manage Batches & Name Lists", "Student & staff rosters", "nav_page_30"),
         AttentionItem("Mark & Review Attendance", "Batch student attendance records", "attendance"),
         AttentionItem("Fees & Salary Calculation", "Fee management & staff payout calculations", "nav_page_31"),

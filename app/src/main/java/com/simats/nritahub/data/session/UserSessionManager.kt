@@ -56,6 +56,20 @@ class UserSessionManager(context: Context) {
         }
 
         /**
+         * Access active user role without needing a direct Context reference.
+         */
+        fun getActiveRole(): String? {
+            return instance?.getUserRole()
+        }
+
+        /**
+         * Access active user ID without needing a direct Context reference.
+         */
+        fun getActiveUserId(): Int? {
+            return instance?.getUserId()?.takeIf { it > 0 }
+        }
+
+        /**
          * Securely instantiates EncryptedSharedPreferences backed by Android Keystore.
          * Wipes any legacy plaintext preferences found on device.
          */

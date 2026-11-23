@@ -1,6 +1,8 @@
 package com.simats.nritahub.ui.review
 
+import com.simats.nritahub.data.remote.dto.AiMovementAnalysisDto
 import com.simats.nritahub.data.remote.dto.BatchDto
+import com.simats.nritahub.data.remote.dto.ReferenceVideoDto
 import com.simats.nritahub.data.remote.dto.SubmissionItemDto
 
 data class ChecklistItem(
@@ -60,6 +62,9 @@ data class ReviewPracticeUiState(
     val selectedFilter: String = "All", // "All", "Pending", "Reviewed"
     val videoUrl: String? = null,
     val videoFullUrl: String? = null,
+    val fileName: String? = null,
+    val aiAnalysis: AiMovementAnalysisDto? = null,
+    val showAiSnapshotModal: Boolean = false,
 
     // Create Homework Dialog State
     val showCreateHomeworkDialog: Boolean = false,
@@ -69,6 +74,10 @@ data class ReviewPracticeUiState(
     val newHomeworkTopic: String = "",
     val newHomeworkDescription: String = "",
     val newHomeworkDueDate: String = "",
+    val availableReferenceVideos: List<ReferenceVideoDto> = emptyList(),
+    val selectedReferenceId: Int? = null,
+    val isAiEvaluable: Boolean = false,
+    val isLoadingReferences: Boolean = false,
     val isCreatingHomework: Boolean = false,
     val createHomeworkError: String? = null,
     val createHomeworkSuccessMessage: String? = null

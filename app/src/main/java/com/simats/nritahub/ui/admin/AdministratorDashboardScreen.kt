@@ -68,7 +68,8 @@ fun AdministratorDashboardScreen(
     onNavigateToSchedule: () -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
     onNavigateToBatches: () -> Unit = {},
-    onNavigateToAttendance: () -> Unit = {}
+    onNavigateToAttendance: () -> Unit = {},
+    onNavigateToReferenceLibrary: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -88,6 +89,7 @@ fun AdministratorDashboardScreen(
             }
             is AdministratorDashboardNavigationEvent.AttentionItemClicked -> {
                 when (event.actionType) {
+                    "reference_library", "nav_references" -> onNavigateToReferenceLibrary()
                     "credentials", "nav_page_30", "create_student", "create_staff", "manage_rosters" -> onNavigateToBatches()
                     "nav_page_31", "calculate_salary", "overdue_fees" -> onNavigateToFees()
                     "nav_page_32", "admin_profile" -> onNavigateToProfile()

@@ -31,6 +31,7 @@ import com.simats.nritahub.ui.markattendance.MarkAttendanceScreen
 import com.simats.nritahub.ui.notifications.NotificationsScreen
 import com.simats.nritahub.ui.practice.PracticeLibraryScreen
 import com.simats.nritahub.ui.progress.MyProgressScreen
+import com.simats.nritahub.ui.reference.ReferenceLibraryScreen
 import com.simats.nritahub.ui.review.ReviewPracticeScreen
 import com.simats.nritahub.ui.roster.BatchStudentRosterScreen
 import com.simats.nritahub.ui.schedule.ClassScheduleScreen
@@ -59,6 +60,7 @@ enum class Screen {
     ManageBatches,          // Page 30
     FeeManagement,          // Page 31
     AdministratorProfile,   // Page 32
+    ReferenceLibrary,       // Stage 2C
     Home
 }
 
@@ -94,6 +96,7 @@ fun NrityaHubApp() {
     }
 
     var currentScreen by remember { mutableStateOf(initialScreen) }
+    var selectedReviewSubmissionId by remember { mutableStateOf<Int?>(null) }
     val coroutineScope = rememberCoroutineScope()
     val authRepository = remember { AuthRepository() }
 
@@ -205,9 +208,13 @@ fun NrityaHubApp() {
             InstructorDashboardScreen(
                 onNavigateToNotifications = { currentScreen = Screen.Notifications },
                 onMarkAttendanceClicked = { currentScreen = Screen.MarkAttendance },
-                onReviewClicked = { currentScreen = Screen.ReviewPractice },
+                onReviewClicked = { subId ->
+                    selectedReviewSubmissionId = subId
+                    currentScreen = Screen.ReviewPractice
+                },
                 onNavigateToBatches = { currentScreen = Screen.BatchStudentRoster },
-                onNavigateToProfile = { currentScreen = Screen.InstructorProfile }
+                onNavigateToProfile = { currentScreen = Screen.InstructorProfile },
+                onNavigateToReferenceLibrary = { currentScreen = Screen.ReferenceLibrary }
             )
         }
         Screen.BatchStudentRoster -> {
@@ -229,7 +236,9 @@ fun NrityaHubApp() {
         }
         Screen.ReviewPractice -> {
             ReviewPracticeScreen(
+                initialSubmissionId = selectedReviewSubmissionId,
                 onBackToPrevious = {
+                    selectedReviewSubmissionId = null
                     currentScreen = if (sessionManager.getUserRole()?.lowercase()?.trim() == "admin") {
                         Screen.AdministratorDashboard
                     } else {
@@ -251,7 +260,19 @@ fun NrityaHubApp() {
                 onNavigateToSchedule = { currentScreen = Screen.ClassSchedule },
                 onNavigateToProfile = { currentScreen = Screen.AdministratorProfile },
                 onNavigateToBatches = { currentScreen = Screen.ManageBatches },
-                onNavigateToAttendance = { currentScreen = Screen.MarkAttendance }
+                onNavigateToAttendance = { currentScreen = Screen.MarkAttendance },
+                onNavigateToReferenceLibrary = { currentScreen = Screen.ReferenceLibrary }
+            )
+        }
+        Screen.ReferenceLibrary -> {
+            ReferenceLibraryScreen(
+                onBackToPrevious = {
+                    currentScreen = when (sessionManager.getUserRole()?.lowercase()?.trim()) {
+                        "admin" -> Screen.AdministratorDashboard
+                        "instructor" -> Screen.InstructorDashboard
+                        else -> Screen.StudentHome
+                    }
+                }
             )
         }
         Screen.ManageBatches -> {

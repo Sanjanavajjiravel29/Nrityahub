@@ -63,20 +63,21 @@ fun InstructorDashboardScreen(
     viewModel: InstructorDashboardViewModel = remember { InstructorDashboardViewModel() },
     onNavigateToNotifications: () -> Unit = {},
     onMarkAttendanceClicked: () -> Unit = {},
-    onReviewClicked: () -> Unit = {},
+    onReviewClicked: (Int?) -> Unit = {},
     onNavigateToBatches: () -> Unit = {},
-    onNavigateToProfile: () -> Unit = {}
+    onNavigateToProfile: () -> Unit = {},
+    onNavigateToReferenceLibrary: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
     LaunchedEffect(uiState.navigationEvent) {
-        when (uiState.navigationEvent) {
+        when (val event = uiState.navigationEvent) {
             InstructorDashboardNavigationEvent.MarkAttendance -> {
                 onMarkAttendanceClicked()
                 viewModel.onNavigationHandled()
             }
-            InstructorDashboardNavigationEvent.OpenReviewDetail -> {
-                onReviewClicked()
+            is InstructorDashboardNavigationEvent.OpenReviewDetail -> {
+                onReviewClicked(event.submissionId)
                 viewModel.onNavigationHandled()
             }
             InstructorDashboardNavigationEvent.NotificationsClicked -> {
@@ -95,14 +96,15 @@ fun InstructorDashboardScreen(
         onTabSelect = { tab ->
             when (tab) {
                 InstructorTab.BATCHES -> onNavigateToBatches()
-                InstructorTab.REVIEWS -> onReviewClicked()
+                InstructorTab.REVIEWS -> onReviewClicked(null)
                 InstructorTab.PROFILE -> onNavigateToProfile()
                 else -> viewModel.onTabSelected(tab)
             }
         },
         onMarkAttendanceClick = viewModel::onMarkAttendanceClicked,
         onReviewClick = viewModel::onReviewClicked,
-        onNotificationsClick = viewModel::onNotificationsClicked
+        onNotificationsClick = viewModel::onNotificationsClicked,
+        onReferenceLibraryClick = onNavigateToReferenceLibrary
     )
 }
 
@@ -112,7 +114,8 @@ fun InstructorDashboardContent(
     onTabSelect: (InstructorTab) -> Unit,
     onMarkAttendanceClick: () -> Unit,
     onReviewClick: () -> Unit = {},
-    onNotificationsClick: () -> Unit = {}
+    onNotificationsClick: () -> Unit = {},
+    onReferenceLibraryClick: () -> Unit = {}
 ) {
     Scaffold(
         containerColor = CreamBackground,
@@ -358,6 +361,83 @@ fun InstructorDashboardContent(
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Reference Video Library Quick Action Card
+            Card(
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = CardBackground),
+                border = BorderStroke(1.dp, CardBorder),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onReferenceLibraryClick() }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(SoftLavenderBadge),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Canvas(modifier = Modifier.size(16.dp)) {
+                                val w = size.width
+                                val h = size.height
+                                drawPath(
+                                    path = androidx.compose.ui.graphics.Path().apply {
+                                        moveTo(w * 0.3f, h * 0.15f)
+                                        lineTo(w * 0.85f, h * 0.5f)
+                                        lineTo(w * 0.3f, h * 0.85f)
+                                        close()
+                                    },
+                                    color = DeepPlum
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.width(12.dp))
+
+                        Column {
+                            Text(
+                                text = "Reference Video Library",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = DarkMaroonText
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "Dance Dynamos choreography & Adavu demos",
+                                fontSize = 12.sp,
+                                color = MediumMaroonText
+                            )
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .background(SoftLavenderBadge, shape = RoundedCornerShape(14.dp))
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            text = "Library",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = DeepPlum
                         )
                     }
                 }

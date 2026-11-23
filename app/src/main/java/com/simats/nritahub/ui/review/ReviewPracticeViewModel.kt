@@ -2,10 +2,12 @@ package com.simats.nritahub.ui.review
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.simats.nritahub.data.remote.ApiConfig
 import com.simats.nritahub.data.remote.dto.ChecklistItemDto
 import com.simats.nritahub.data.remote.dto.SubmissionItemDto
 import com.simats.nritahub.data.repository.AdminRepository
 import com.simats.nritahub.data.repository.HomeworkRepository
+import com.simats.nritahub.data.repository.ReferenceRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,10 +16,12 @@ import kotlinx.coroutines.launch
 
 class ReviewPracticeViewModel(
     private val homeworkRepository: HomeworkRepository = HomeworkRepository(),
-    private val adminRepository: AdminRepository = AdminRepository()
+    private val adminRepository: AdminRepository = AdminRepository(),
+    private val referenceRepository: ReferenceRepository = ReferenceRepository(),
+    initialSubmissionId: Int? = null
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(ReviewPracticeUiState())
+    private val _uiState = MutableStateFlow(ReviewPracticeUiState(selectedSubmissionId = initialSubmissionId))
     val uiState: StateFlow<ReviewPracticeUiState> = _uiState.asStateFlow()
 
     private val defaultChecklist = listOf(
@@ -34,11 +38,28 @@ class ReviewPracticeViewModel(
     )
 
     init {
-        loadSubmissions()
+        loadSubmissions(initialSubmissionId = initialSubmissionId)
         loadAuthorizedBatches()
     }
 
-    fun loadSubmissions(status: String? = null) {
+    private fun resolvePlayableUrl(videoFullUrl: String?, videoUrl: String?): String? {
+        val raw = videoFullUrl?.takeIf { it.isNotBlank() } ?: videoUrl?.takeIf { it.isNotBlank() } ?: return null
+
+        // Check if raw points to localhost or 127.0.0.1 (rewrite to active reachable BASE_URL)
+        if (raw.contains("localhost/nrityahub_backend/") || raw.contains("127.0.0.1/nrityahub_backend/")) {
+            val relativePart = raw.substringAfter("nrityahub_backend/").trimStart('/')
+            return ApiConfig.BASE_URL.trimEnd('/') + "/" + relativePart
+        }
+
+        // Check if raw is a relative path
+        if (!raw.startsWith("http://", ignoreCase = true) && !raw.startsWith("https://", ignoreCase = true)) {
+            return ApiConfig.BASE_URL.trimEnd('/') + "/" + raw.trimStart('/')
+        }
+
+        return raw
+    }
+
+    fun loadSubmissions(status: String? = null, initialSubmissionId: Int? = null) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             val filterParam = when (status ?: _uiState.value.selectedFilter) {
@@ -63,6 +84,7 @@ class ReviewPracticeViewModel(
                             studentNoteText = "No notes available.",
                             videoUrl = null,
                             videoFullUrl = null,
+                            fileName = null,
                             feedbackText = "",
                             nextStepText = "",
                             isPublished = false,
@@ -70,8 +92,12 @@ class ReviewPracticeViewModel(
                         )
                     }
                 } else {
-                    val currentSelectedId = _uiState.value.selectedSubmissionId
-                    val itemToSelect = submissions.find { it.id == currentSelectedId } ?: submissions.first()
+                    val targetId = initialSubmissionId ?: _uiState.value.selectedSubmissionId
+                    val itemToSelect = if (targetId != null) {
+                        submissions.find { it.id == targetId } ?: submissions.first()
+                    } else {
+                        submissions.first()
+                    }
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -114,6 +140,9 @@ class ReviewPracticeViewModel(
                     defaultChecklist
                 }
 
+                val playableVideoUrl = resolvePlayableUrl(sub.videoFullUrl, sub.videoUrl)
+                val resolvedFileName = sub.fileName?.takeIf { it.isNotBlank() } ?: sub.videoUrl?.substringAfterLast('/') ?: "practice_video.mp4"
+
                 _uiState.update {
                     it.copy(
                         isLoading = false,
@@ -127,7 +156,9 @@ class ReviewPracticeViewModel(
                         feedbackText = sub.feedback ?: "",
                         nextStepText = sub.nextStep ?: "",
                         videoUrl = sub.videoUrl,
-                        videoFullUrl = sub.videoFullUrl,
+                        videoFullUrl = playableVideoUrl,
+                        fileName = resolvedFileName,
+                        aiAnalysis = sub.aiAnalysis,
                         isPublished = isReviewed,
                         isDraftSaved = false,
                         privacyNotice = "Comments and checklist feedback will be saved for student ${sub.studentName ?: ""}."
@@ -294,16 +325,23 @@ class ReviewPracticeViewModel(
     }
 
     fun openCreateHomeworkDialog() {
+        val initialBatchId = _uiState.value.authorizedBatches.firstOrNull()?.id
         _uiState.update {
             it.copy(
                 showCreateHomeworkDialog = true,
                 createHomeworkError = null,
                 createHomeworkSuccessMessage = null,
+                newHomeworkBatchId = initialBatchId,
                 newHomeworkTitle = "",
                 newHomeworkTopic = "",
                 newHomeworkDescription = "",
-                newHomeworkDueDate = ""
+                newHomeworkDueDate = "",
+                selectedReferenceId = null,
+                isAiEvaluable = false
             )
+        }
+        if (initialBatchId != null) {
+            loadReferencesForBatch(initialBatchId)
         }
     }
 
@@ -312,7 +350,39 @@ class ReviewPracticeViewModel(
     }
 
     fun onNewBatchSelected(batchId: Int) {
-        _uiState.update { it.copy(newHomeworkBatchId = batchId) }
+        _uiState.update { it.copy(newHomeworkBatchId = batchId, selectedReferenceId = null) }
+        loadReferencesForBatch(batchId)
+    }
+
+    private fun loadReferencesForBatch(batchId: Int) {
+        val batch = _uiState.value.authorizedBatches.find { it.id == batchId }
+        val isDanceDynamos = batch?.batchType.equals("DANCE_DYNAMOS", ignoreCase = true)
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingReferences = true) }
+            val result = if (isDanceDynamos) {
+                referenceRepository.listReferences(batchId = batchId, type = "INSTRUCTOR_BATCH")
+            } else {
+                referenceRepository.listReferences(type = "ADMIN_COMMON")
+            }
+            result.onSuccess { response ->
+                _uiState.update {
+                    it.copy(
+                        availableReferenceVideos = response.references.filter { r -> r.status.equals("Active", ignoreCase = true) },
+                        isLoadingReferences = false
+                    )
+                }
+            }.onFailure {
+                _uiState.update { it.copy(availableReferenceVideos = emptyList(), isLoadingReferences = false) }
+            }
+        }
+    }
+
+    fun onReferenceVideoSelected(referenceId: Int?) {
+        _uiState.update { it.copy(selectedReferenceId = referenceId) }
+    }
+
+    fun onAiEvaluableToggled(checked: Boolean) {
+        _uiState.update { it.copy(isAiEvaluable = checked) }
     }
 
     fun onNewTitleChanged(title: String) {
@@ -345,6 +415,11 @@ class ReviewPracticeViewModel(
             return
         }
 
+        if (state.isAiEvaluable && state.selectedReferenceId == null) {
+            _uiState.update { it.copy(createHomeworkError = "Please select a reference demonstration video for AI-evaluable assignments.") }
+            return
+        }
+
         viewModelScope.launch {
             _uiState.update { it.copy(isCreatingHomework = true, createHomeworkError = null) }
 
@@ -353,7 +428,9 @@ class ReviewPracticeViewModel(
                 title = title,
                 topic = state.newHomeworkTopic.trim().takeIf { it.isNotBlank() },
                 description = state.newHomeworkDescription.trim().takeIf { it.isNotBlank() },
-                dueDate = state.newHomeworkDueDate.trim().takeIf { it.isNotBlank() }
+                dueDate = state.newHomeworkDueDate.trim().takeIf { it.isNotBlank() },
+                referenceId = state.selectedReferenceId,
+                isAiEvaluable = state.isAiEvaluable
             )
 
             result.onSuccess {
@@ -379,6 +456,61 @@ class ReviewPracticeViewModel(
 
     fun onBackClicked() {
         _uiState.update { it.copy(navigationEvent = ReviewPracticeNavigationEvent.NavigateBack) }
+    }
+
+    fun applyAiSuggestionsToChecklist() {
+        val ai = _uiState.value.aiAnalysis ?: return
+        val currentChecklist = _uiState.value.checklistItems
+
+        val updatedChecklist = currentChecklist.map { item ->
+            val checked = when (item.id) {
+                "1" -> (ai.postureScore ?: 0f) >= 65f   // Anga Shuddham
+                "2" -> (ai.aramandiScore ?: 0f) >= 65f  // Aramandi
+                "3" -> (ai.armAlignmentScore ?: 0f) >= 70f // Mudras Clarity
+                "5" -> (ai.timingSyncScore ?: 0f) >= 70f // Steps
+                "6" -> (ai.timingSyncScore ?: 0f) >= 75f // Tala
+                "7" -> (ai.aramandiScore ?: 0f) >= 60f  // Leg Posture
+                "8" -> (ai.overallScore ?: 0f) >= 70f   // Neatness
+                "9" -> (ai.stabilityScore ?: 0f) < 50f  // Body Stiffness
+                "10" -> (ai.postureScore ?: 0f) >= 70f  // Back Position
+                else -> item.isChecked
+            }
+            item.copy(isChecked = checked)
+        }
+
+        val suggestedFeedback = buildString {
+            if (ai.strengths.isNotEmpty()) {
+                append("AI Strengths: ")
+                append(ai.strengths.joinToString(". "))
+                append(".\n")
+            }
+            if (_uiState.value.feedbackText.isNotBlank()) {
+                append(_uiState.value.feedbackText)
+            }
+        }.trim()
+
+        val suggestedNextStep = buildString {
+            if (ai.areasForImprovement.isNotEmpty()) {
+                append("Focus on: ")
+                append(ai.areasForImprovement.joinToString("; "))
+                append(".")
+            } else if (_uiState.value.nextStepText.isNotBlank()) {
+                append(_uiState.value.nextStepText)
+            }
+        }.trim()
+
+        _uiState.update {
+            it.copy(
+                checklistItems = updatedChecklist,
+                feedbackText = if (it.feedbackText.isBlank()) suggestedFeedback else it.feedbackText,
+                nextStepText = if (it.nextStepText.isBlank()) suggestedNextStep else it.nextStepText,
+                successMessage = "AI suggestions applied to checklist and comments!"
+            )
+        }
+    }
+
+    fun onToggleAiSnapshotModal(show: Boolean) {
+        _uiState.update { it.copy(showAiSnapshotModal = show) }
     }
 
     fun onNavigationHandled() {

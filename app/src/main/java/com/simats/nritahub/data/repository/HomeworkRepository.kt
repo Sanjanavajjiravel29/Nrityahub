@@ -68,7 +68,10 @@ class HomeworkRepository(
         title: String,
         topic: String? = null,
         description: String? = null,
-        dueDate: String? = null
+        dueDate: String? = null,
+        referenceId: Int? = null,
+        isAiEvaluable: Boolean = false,
+        referenceMediaUrl: String? = null
     ): Result<CreateHomeworkResponse> {
         return try {
             val request = CreateHomeworkRequest(
@@ -76,7 +79,10 @@ class HomeworkRepository(
                 title = title,
                 topic = topic ?: title,
                 description = description,
-                dueDate = dueDate
+                dueDate = dueDate,
+                referenceId = referenceId,
+                isAiEvaluable = isAiEvaluable,
+                referenceMediaUrl = referenceMediaUrl
             )
             val response = homeworkApiService.createHomework(request)
             if (response.isSuccessful) {
@@ -224,22 +230,48 @@ class HomeworkRepository(
         fileName: String? = null,
         fileDetails: String? = null,
         videoUrl: String? = null,
+        contentResolver: android.content.ContentResolver? = null,
+        contentUri: android.net.Uri? = null,
+        fileLength: Long = -1L,
         fileBytes: ByteArray? = null,
-        mimeType: String? = null
+        mimeType: String? = null,
+        onProgress: ((Float) -> Unit)? = null
     ): Result<SubmitHomeworkResponse> {
         return try {
-            val response = if (fileBytes != null && fileBytes.isNotEmpty() && !fileName.isNullOrBlank()) {
-                val textMediaType = "text/plain".toMediaTypeOrNull()
-                val hwIdPart = homeworkId?.toString()?.toRequestBody(textMediaType)
-                val batchIdPart = batchId?.toString()?.toRequestBody(textMediaType)
-                val studentIdPart = studentId?.toString()?.toRequestBody(textMediaType)
-                val topicPart = topic.toRequestBody(textMediaType)
-                val notePart = studentNote?.toRequestBody(textMediaType)
+            val textMediaType = "text/plain".toMediaTypeOrNull()
+            val hwIdPart = homeworkId?.toString()?.toRequestBody(textMediaType)
+            val batchIdPart = batchId?.toString()?.toRequestBody(textMediaType)
+            val studentIdPart = studentId?.toString()?.toRequestBody(textMediaType)
+            val topicPart = topic.toRequestBody(textMediaType)
+            val notePart = studentNote?.toRequestBody(textMediaType)
 
-                val fileMediaType = (mimeType ?: "video/mp4").toMediaTypeOrNull()
-                val fileRequestBody = fileBytes.toRequestBody(fileMediaType)
-                val filePart = MultipartBody.Part.createFormData("video_file", fileName, fileRequestBody)
+            val filePart: MultipartBody.Part? = when {
+                contentResolver != null && contentUri != null && !fileName.isNullOrBlank() -> {
+                    val streamingBody = com.simats.nritahub.data.remote.UriRequestBody(
+                        contentResolver = contentResolver,
+                        uri = contentUri,
+                        contentTypeString = mimeType ?: "video/mp4",
+                        declaredLength = fileLength,
+                        onProgressUpdate = { written, total ->
+                            if (total > 0L) {
+                                val frac = (written.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                                onProgress?.invoke(frac)
+                            } else if (written > 0L) {
+                                onProgress?.invoke(-1f)
+                            }
+                        }
+                    )
+                    MultipartBody.Part.createFormData("video_file", fileName, streamingBody)
+                }
+                fileBytes != null && fileBytes.isNotEmpty() && !fileName.isNullOrBlank() -> {
+                    val fileMediaType = (mimeType ?: "video/mp4").toMediaTypeOrNull()
+                    val fileRequestBody = fileBytes.toRequestBody(fileMediaType)
+                    MultipartBody.Part.createFormData("video_file", fileName, fileRequestBody)
+                }
+                else -> null
+            }
 
+            val response = if (filePart != null) {
                 homeworkApiService.submitHomeworkMultipart(
                     homeworkId = hwIdPart,
                     batchId = batchIdPart,

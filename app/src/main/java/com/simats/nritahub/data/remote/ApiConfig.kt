@@ -15,10 +15,10 @@ object ApiConfig {
 
     /**
      * Network timeout durations in seconds.
-     * Configured with 30s to comfortably handle ngrok tunnel latency and media uploads.
+     * Configured with comfortable timeouts to handle large video uploads.
      */
-    const val CONNECT_TIMEOUT_SECONDS: Long = 30L
-    const val READ_TIMEOUT_SECONDS: Long = 30L
-    const val WRITE_TIMEOUT_SECONDS: Long = 30L
+    const val CONNECT_TIMEOUT_SECONDS: Long = 60L
+    const val READ_TIMEOUT_SECONDS: Long = 120L
+    const val WRITE_TIMEOUT_SECONDS: Long = 180L
 }
 

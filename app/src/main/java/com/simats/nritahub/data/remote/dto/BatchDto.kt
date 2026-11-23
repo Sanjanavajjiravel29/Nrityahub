@@ -15,6 +15,9 @@ data class BatchDto(
     @SerializedName("level")
     val level: String? = null,
 
+    @SerializedName("batch_type")
+    val batchType: String? = "FOUNDATION",
+
     @SerializedName("instructor_id")
     val instructorId: Int? = null,
 

@@ -1,5 +1,12 @@
 package com.simats.nritahub.ui.review
 
+import android.content.Intent
+import android.media.AudioAttributes
+import android.media.MediaPlayer
+import android.net.Uri
+import android.view.Surface
+import android.view.TextureView
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
@@ -42,6 +49,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -57,13 +65,18 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import com.simats.nritahub.R
+import com.simats.nritahub.ui.components.AiMovementAnalysisCard
+import com.simats.nritahub.ui.components.AiSnapshotDialog
 import com.simats.nritahub.ui.theme.CardBackground
 import com.simats.nritahub.ui.theme.CardBorder
 import com.simats.nritahub.ui.theme.CreamBackground
@@ -76,7 +89,10 @@ import com.simats.nritahub.ui.theme.SoftLavenderBadge
 
 @Composable
 fun ReviewPracticeScreen(
-    viewModel: ReviewPracticeViewModel = remember { ReviewPracticeViewModel() },
+    initialSubmissionId: Int? = null,
+    viewModel: ReviewPracticeViewModel = remember(initialSubmissionId) {
+        ReviewPracticeViewModel(initialSubmissionId = initialSubmissionId)
+    },
     onBackToPrevious: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -118,8 +134,17 @@ fun ReviewPracticeScreen(
         onNewTopicChange = viewModel::onNewTopicChanged,
         onNewDescriptionChange = viewModel::onNewDescriptionChanged,
         onNewDueDateChange = viewModel::onNewDueDateChanged,
+        onApplyAiSuggestions = viewModel::applyAiSuggestionsToChecklist,
+        onToggleAiSnapshotModal = viewModel::onToggleAiSnapshotModal,
         onRetryClick = { viewModel.loadSubmissions() }
     )
+
+    if (uiState.showAiSnapshotModal) {
+        AiSnapshotDialog(
+            snapshotUrl = uiState.aiAnalysis?.comparisonSnapshotFullUrl ?: uiState.aiAnalysis?.comparisonSnapshotUrl,
+            onDismiss = { viewModel.onToggleAiSnapshotModal(false) }
+        )
+    }
 
     if (uiState.showCreateHomeworkDialog) {
         CreateHomeworkDialog(
@@ -130,7 +155,9 @@ fun ReviewPracticeScreen(
             onTitleChanged = viewModel::onNewTitleChanged,
             onTopicChanged = viewModel::onNewTopicChanged,
             onDescriptionChanged = viewModel::onNewDescriptionChanged,
-            onDueDateChanged = viewModel::onNewDueDateChanged
+            onDueDateChanged = viewModel::onNewDueDateChanged,
+            onReferenceSelected = viewModel::onReferenceVideoSelected,
+            onAiEvaluableToggled = viewModel::onAiEvaluableToggled
         )
     }
 }
@@ -154,6 +181,8 @@ fun ReviewPracticeContent(
     onNewTopicChange: (String) -> Unit = {},
     onNewDescriptionChange: (String) -> Unit = {},
     onNewDueDateChange: (String) -> Unit = {},
+    onApplyAiSuggestions: () -> Unit = {},
+    onToggleAiSnapshotModal: (Boolean) -> Unit = {},
     onRetryClick: () -> Unit = {}
 ) {
     Scaffold(
@@ -516,49 +545,25 @@ fun ReviewPracticeContent(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Video Player Card with Play Overlay
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(200.dp)
-            ) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    Image(
-                        painter = painterResource(id = R.drawable.splash),
-                        contentDescription = "Practice Recording",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-
-                    // Play Button Overlay
-                    Box(
-                        modifier = Modifier
-                            .size(52.dp)
-                            .clip(CircleShape)
-                            .background(DeepPlum.copy(alpha = 0.85f))
-                            .align(Alignment.Center),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Canvas(modifier = Modifier.size(20.dp)) {
-                            val w = size.width
-                            val h = size.height
-                            drawPath(
-                                path = Path().apply {
-                                    moveTo(w * 0.3f, h * 0.15f)
-                                    lineTo(w * 0.85f, h * 0.5f)
-                                    lineTo(w * 0.3f, h * 0.85f)
-                                    close()
-                                },
-                                color = Color.White
-                            )
-                        }
-                    }
-                }
-            }
+            // Video Player Card with Real Streaming Playback Controls
+            SubmissionVideoPlayer(
+                videoUrl = uiState.videoFullUrl ?: uiState.videoUrl,
+                fileName = uiState.fileName
+            )
 
             Spacer(modifier = Modifier.height(14.dp))
+
+            // AI Movement Evaluation Card (Stage 2D)
+            val ai = uiState.aiAnalysis
+            if (ai != null) {
+                AiMovementAnalysisCard(
+                    ai = ai,
+                    isInstructorView = true,
+                    onApplySuggestions = onApplyAiSuggestions,
+                    onOpenSnapshot = { onToggleAiSnapshotModal(true) }
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+            }
 
             // Student Note Box
             Card(
@@ -902,10 +907,14 @@ fun CreateHomeworkDialog(
     onTitleChanged: (String) -> Unit,
     onTopicChanged: (String) -> Unit,
     onDescriptionChanged: (String) -> Unit,
-    onDueDateChanged: (String) -> Unit
+    onDueDateChanged: (String) -> Unit,
+    onReferenceSelected: (Int?) -> Unit,
+    onAiEvaluableToggled: (Boolean) -> Unit
 ) {
     var isBatchDropdownExpanded by remember { mutableStateOf(false) }
+    var isRefDropdownExpanded by remember { mutableStateOf(false) }
     val selectedBatch = uiState.authorizedBatches.find { it.id == uiState.newHomeworkBatchId }
+    val selectedRef = uiState.availableReferenceVideos.find { it.id == uiState.selectedReferenceId }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1062,6 +1071,104 @@ fun CreateHomeworkDialog(
                         unfocusedBorderColor = CardBorder
                     )
                 )
+
+                HorizontalDivider(color = CardBorder.copy(alpha = 0.5f), modifier = Modifier.padding(vertical = 4.dp))
+
+                // AI-Evaluable Checkbox
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onAiEvaluableToggled(!uiState.isAiEvaluable) }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = uiState.isAiEvaluable,
+                        onCheckedChange = onAiEvaluableToggled,
+                        colors = CheckboxDefaults.colors(checkedColor = DeepPlum)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Column {
+                        Text(
+                            text = "Make Assignment AI-Evaluable",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = DarkMaroonText
+                        )
+                        Text(
+                            text = "Requires an instructor demonstration video for automated posture evaluation",
+                            fontSize = 11.sp,
+                            color = MutedBodyText
+                        )
+                    }
+                }
+
+                // Reference Demonstration Video Selector
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (uiState.isAiEvaluable) "Reference Video * (Required)" else "Reference Video (Optional)",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (uiState.isAiEvaluable && uiState.selectedReferenceId == null) Color(0xFFC62828) else DarkMaroonText
+                    )
+                    if (uiState.isLoadingReferences) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), color = DeepPlum, strokeWidth = 2.dp)
+                    }
+                }
+
+                ExposedDropdownMenuBox(
+                    expanded = isRefDropdownExpanded,
+                    onExpandedChange = { isRefDropdownExpanded = it }
+                ) {
+                    OutlinedTextField(
+                        value = selectedRef?.title ?: if (uiState.availableReferenceVideos.isEmpty()) "No active reference videos" else "Select Reference Video",
+                        onValueChange = {},
+                        readOnly = true,
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isRefDropdownExpanded) },
+                        modifier = Modifier
+                            .menuAnchor()
+                            .fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = CardBackground,
+                            unfocusedContainerColor = CardBackground,
+                            focusedBorderColor = DeepPlum,
+                            unfocusedBorderColor = CardBorder
+                        )
+                    )
+                    ExposedDropdownMenu(
+                        expanded = isRefDropdownExpanded,
+                        onDismissRequest = { isRefDropdownExpanded = false }
+                    ) {
+                        if (!uiState.isAiEvaluable) {
+                            DropdownMenuItem(
+                                text = { Text("None (No reference video)") },
+                                onClick = {
+                                    onReferenceSelected(null)
+                                    isRefDropdownExpanded = false
+                                }
+                            )
+                        }
+                        uiState.availableReferenceVideos.forEach { ref ->
+                            DropdownMenuItem(
+                                text = {
+                                    Column {
+                                        Text(ref.title, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        Text("${ref.category} · ${ref.difficultyLevel ?: "All Levels"}", fontSize = 11.sp, color = MutedBodyText)
+                                    }
+                                },
+                                onClick = {
+                                    onReferenceSelected(ref.id)
+                                    isRefDropdownExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
@@ -1094,6 +1201,432 @@ fun CreateHomeworkDialog(
             }
         }
     )
+}
+
+@Composable
+fun SubmissionVideoPlayer(
+    videoUrl: String?,
+    fileName: String?,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    var isStarted by remember(videoUrl) { mutableStateOf(false) }
+    var isBuffering by remember(videoUrl) { mutableStateOf(false) }
+    var isPlaying by remember(videoUrl) { mutableStateOf(false) }
+    var playbackError by remember(videoUrl) { mutableStateOf<String?>(null) }
+    var currentPositionMs by remember(videoUrl) { mutableStateOf(0) }
+    var totalDurationMs by remember(videoUrl) { mutableStateOf(0) }
+    var showControlsOverlay by remember(videoUrl) { mutableStateOf(true) }
+
+    var mediaPlayerRef by remember { mutableStateOf<MediaPlayer?>(null) }
+    var surfaceRef by remember { mutableStateOf<Surface?>(null) }
+
+    // Periodically update current position while playing
+    LaunchedEffect(isStarted, isPlaying) {
+        while (isStarted && isPlaying) {
+            val mp = mediaPlayerRef
+            if (mp != null && mp.isPlaying) {
+                currentPositionMs = mp.currentPosition
+            }
+            kotlinx.coroutines.delay(500L)
+        }
+    }
+
+    DisposableEffect(videoUrl) {
+        onDispose {
+            try {
+                mediaPlayerRef?.stop()
+                mediaPlayerRef?.reset()
+                mediaPlayerRef?.release()
+                mediaPlayerRef = null
+                surfaceRef?.release()
+                surfaceRef = null
+            } catch (_: Exception) {}
+        }
+    }
+
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Black),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(230.dp)
+    ) {
+        if (videoUrl.isNullOrBlank()) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "No practice video attached",
+                    color = Color.White.copy(alpha = 0.7f),
+                    fontSize = 13.sp
+                )
+            }
+        } else if (playbackError != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "Unable to stream video",
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        fontSize = 14.sp
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = playbackError ?: "Playback error",
+                        color = Color.White.copy(alpha = 0.8f),
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                playbackError = null
+                                isStarted = true
+                                isBuffering = true
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = DeepPlum)
+                        ) {
+                            Text("Retry", color = Color.White, fontSize = 12.sp)
+                        }
+                        Button(
+                            onClick = {
+                                try {
+                                    val intent = Intent(Intent.ACTION_VIEW).apply {
+                                        setDataAndType(Uri.parse(videoUrl), "video/*")
+                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    context.startActivity(intent)
+                                } catch (_: Exception) {
+                                    playbackError = "No external video player found."
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF424242))
+                        ) {
+                            Text("Open in External Player", color = Color.White, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        } else if (isStarted) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable { showControlsOverlay = !showControlsOverlay }
+            ) {
+                AndroidView(
+                    factory = { ctx ->
+                        TextureView(ctx).apply {
+                            surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                                override fun onSurfaceTextureAvailable(st: android.graphics.SurfaceTexture, width: Int, height: Int) {
+                                    try {
+                                        val surface = Surface(st)
+                                        surfaceRef = surface
+
+                                        val mp = MediaPlayer().apply {
+                                            setSurface(surface)
+                                            val headers = mapOf("ngrok-skip-browser-warning" to "true")
+                                            setDataSource(ctx, Uri.parse(videoUrl), headers)
+                                            setAudioAttributes(
+                                                AudioAttributes.Builder()
+                                                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                                                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                                                    .build()
+                                            )
+                                            setOnPreparedListener { player ->
+                                                isBuffering = false
+                                                totalDurationMs = player.duration
+                                                player.start()
+                                                isPlaying = true
+                                            }
+                                            setOnCompletionListener { player ->
+                                                isPlaying = false
+                                                player.seekTo(0)
+                                                currentPositionMs = 0
+                                                showControlsOverlay = true
+                                            }
+                                            setOnErrorListener { _, what, extra ->
+                                                isBuffering = false
+                                                isPlaying = false
+                                                playbackError = "Streaming error (Code $what, $extra)"
+                                                true
+                                            }
+                                            isBuffering = true
+                                            prepareAsync()
+                                        }
+                                        mediaPlayerRef = mp
+                                    } catch (e: Exception) {
+                                        isBuffering = false
+                                        playbackError = e.localizedMessage ?: "Failed to initialize video player."
+                                    }
+                                }
+
+                                override fun onSurfaceTextureSizeChanged(st: android.graphics.SurfaceTexture, width: Int, height: Int) {}
+                                override fun onSurfaceTextureDestroyed(st: android.graphics.SurfaceTexture): Boolean {
+                                    mediaPlayerRef?.stop()
+                                    mediaPlayerRef?.release()
+                                    mediaPlayerRef = null
+                                    surfaceRef?.release()
+                                    surfaceRef = null
+                                    return true
+                                }
+                                override fun onSurfaceTextureUpdated(st: android.graphics.SurfaceTexture) {}
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+
+                // Buffering indicator
+                if (isBuffering) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.5f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            CircularProgressIndicator(
+                                color = SoftLavenderBadge,
+                                strokeWidth = 3.dp,
+                                modifier = Modifier.size(36.dp)
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = "Buffering practice video...",
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+
+                // Overlay Controls
+                if (showControlsOverlay && !isBuffering) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.4f))
+                    ) {
+                        // Top bar: filename + external player shortcut
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp)
+                                .align(Alignment.TopCenter),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (!fileName.isNullOrBlank()) {
+                                Box(
+                                    modifier = Modifier
+                                        .background(Color.Black.copy(alpha = 0.65f), shape = RoundedCornerShape(12.dp))
+                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = fileName,
+                                        color = Color.White,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            } else {
+                                Spacer(modifier = Modifier.width(1.dp))
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .background(Color.Black.copy(alpha = 0.65f), shape = RoundedCornerShape(12.dp))
+                                    .clickable {
+                                        try {
+                                            val intent = Intent(Intent.ACTION_VIEW).apply {
+                                                setDataAndType(Uri.parse(videoUrl), "video/*")
+                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            }
+                                            context.startActivity(intent)
+                                        } catch (_: Exception) {}
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = "External Player ↗",
+                                    color = Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+
+                        // Center Play/Pause button
+                        Box(
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(CircleShape)
+                                .background(DeepPlum.copy(alpha = 0.9f))
+                                .align(Alignment.Center)
+                                .clickable {
+                                    val mp = mediaPlayerRef ?: return@clickable
+                                    if (mp.isPlaying) {
+                                        mp.pause()
+                                        isPlaying = false
+                                    } else {
+                                        mp.start()
+                                        isPlaying = true
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (isPlaying) {
+                                // Pause icon (two bars)
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(modifier = Modifier.width(4.dp).height(18.dp).background(Color.White, RoundedCornerShape(2.dp)))
+                                    Box(modifier = Modifier.width(4.dp).height(18.dp).background(Color.White, RoundedCornerShape(2.dp)))
+                                }
+                            } else {
+                                // Play triangle icon
+                                Canvas(modifier = Modifier.size(20.dp)) {
+                                    val w = size.width
+                                    val h = size.height
+                                    drawPath(
+                                        path = Path().apply {
+                                            moveTo(w * 0.3f, h * 0.15f)
+                                            lineTo(w * 0.85f, h * 0.5f)
+                                            lineTo(w * 0.3f, h * 0.85f)
+                                            close()
+                                        },
+                                        color = Color.White
+                                    )
+                                }
+                            }
+                        }
+
+                        // Bottom time & progress bar
+                        val currentSec = currentPositionMs / 1000
+                        val totalSec = totalDurationMs / 1000
+                        val timeFormatted = String.format("%02d:%02d / %02d:%02d", currentSec / 60, currentSec % 60, totalSec / 60, totalSec % 60)
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .align(Alignment.BottomCenter)
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = timeFormatted,
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+
+                            val progressFraction = if (totalDurationMs > 0) (currentPositionMs.toFloat() / totalDurationMs.toFloat()).coerceIn(0f, 1f) else 0f
+                            LinearProgressIndicator(
+                                progress = { progressFraction },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(horizontal = 10.dp)
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(2.dp)),
+                                color = SoftLavenderBadge,
+                                trackColor = Color.White.copy(alpha = 0.3f)
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            // Video Thumbnail Poster with Play Overlay & File Name
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable {
+                        isStarted = true
+                        isBuffering = true
+                        playbackError = null
+                    }
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.splash),
+                    contentDescription = "Practice Recording Preview",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+
+                // Dark subtle gradient overlay
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.35f))
+                )
+
+                // Filename pill at top-left
+                if (!fileName.isNullOrBlank()) {
+                    Box(
+                        modifier = Modifier
+                            .padding(12.dp)
+                            .background(Color.Black.copy(alpha = 0.65f), shape = RoundedCornerShape(12.dp))
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                            .align(Alignment.TopStart)
+                    ) {
+                        Text(
+                            text = fileName,
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+
+                // Play Button in center
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(DeepPlum.copy(alpha = 0.9f))
+                        .align(Alignment.Center),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Canvas(modifier = Modifier.size(22.dp)) {
+                        val w = size.width
+                        val h = size.height
+                        drawPath(
+                            path = Path().apply {
+                                moveTo(w * 0.32f, h * 0.18f)
+                                lineTo(w * 0.82f, h * 0.5f)
+                                lineTo(w * 0.32f, h * 0.82f)
+                                close()
+                            },
+                            color = Color.White
+                        )
+                    }
+                }
+
+                // Tap to play caption at bottom
+                Text(
+                    text = "Tap to stream practice recording",
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 12.dp)
+                )
+            }
+        }
+    }
 }
 
 @Preview(showBackground = true)
