@@ -80,6 +80,10 @@ class AuthRepository(
 
     private fun parseErrorMessage(errorBody: String?): String? {
         if (errorBody.isNullOrBlank()) return null
+        val trimmed = errorBody.trim()
+        if (trimmed.startsWith("<") || trimmed.contains("<html", ignoreCase = true)) {
+            return "Server returned an HTML response instead of JSON. The endpoint or network tunnel may be unavailable."
+        }
         return try {
             val errorResponse = gson.fromJson(errorBody, LoginResponse::class.java)
             errorResponse?.message?.takeIf { it.isNotBlank() }

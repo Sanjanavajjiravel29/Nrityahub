@@ -44,16 +44,19 @@ class AdminRepository(
                 val errorBodyStr = response.errorBody()?.string()
                 val parsedMessage = parseErrorMessage(errorBodyStr)
                 val msg = when (response.code()) {
-                    401 -> "Session expired or invalid. Please log in again."
-                    403 -> "Access denied. Administrator authorization is required."
+                    400 -> parsedMessage ?: "Invalid request (HTTP 400). Please verify request parameters."
+                    401 -> parsedMessage ?: "Session expired or unauthorized (HTTP 401). Please log in again."
+                    403 -> parsedMessage ?: "Access denied (HTTP 403). Administrator authorization is required."
+                    404 -> parsedMessage ?: "Dashboard statistics endpoint not found (HTTP 404). Please verify that the backend server is running and ApiConfig connection mode is correct."
+                    in 500..599 -> parsedMessage ?: "Backend server error occurred (HTTP ${response.code()}). Please check server logs."
                     else -> parsedMessage ?: "Failed to load dashboard statistics (HTTP ${response.code()})."
                 }
                 AdminStatsResult.Error(msg, response.code())
             }
         } catch (e: UnknownHostException) {
-            AdminStatsResult.Error("Cannot connect to server. Please check your internet connection.")
+            AdminStatsResult.Error("Cannot resolve server host. Please check your Wi-Fi or mobile network connection and ApiConfig IP address.")
         } catch (e: SocketTimeoutException) {
-            AdminStatsResult.Error("Connection timed out. Server took too long to respond.")
+            AdminStatsResult.Error("Connection timed out. The server or network tunnel took too long to respond.")
         } catch (e: IOException) {
             AdminStatsResult.Error("Network error: ${e.localizedMessage ?: "Failed to connect to the academy server."}")
         } catch (e: Exception) {
@@ -479,6 +482,10 @@ class AdminRepository(
 
     private fun parseErrorMessage(errorBody: String?): String? {
         if (errorBody.isNullOrBlank()) return null
+        val trimmed = errorBody.trim()
+        if (trimmed.startsWith("<") || trimmed.contains("<html", ignoreCase = true)) {
+            return "Server returned an HTML response instead of JSON. The endpoint or network tunnel may be unavailable."
+        }
         return try {
             val parsed = gson.fromJson(errorBody, Map::class.java)
             parsed["message"]?.toString()

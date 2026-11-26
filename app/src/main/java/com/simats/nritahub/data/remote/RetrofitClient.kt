@@ -15,13 +15,14 @@ import java.util.concurrent.TimeUnit
  * Central Retrofit and OkHttpClient factory for NrityaHub.
  *
  * Configures:
- * - Central base URL from [ApiConfig].
+ * - Dynamic base URL from [ApiConfig].
  * - Connection, read, and write timeouts.
  * - Authorization Interceptor: Automatically attaches `Authorization: Bearer <token>` when a token exists.
  * - ngrok Interceptor: Attaches `ngrok-skip-browser-warning: true` to bypass interstitial page.
  * - Logging enabled for development (debug) builds only via [BuildConfig.DEBUG].
  * - Redacts sensitive headers (Authorization, Cookie) to prevent logging private credentials/tokens.
  * - Lenient Gson parser for robust backend response handling.
+ * - Dynamic client rebuild via [resetClient] when connection mode is switched.
  */
 object RetrofitClient {
 
@@ -70,10 +71,24 @@ object RetrofitClient {
             .addInterceptor(authInterceptor)
             .addInterceptor(loggingInterceptor)
             .build()
+    }
+
+    @Volatile
+    private var retrofitInstance: Retrofit? = null
+
+    val retrofit: Retrofit
+        get() = retrofitInstance ?: synchronized(this) {
+            retrofitInstance ?: buildRetrofit().also { retrofitInstance = it }
         }
 
-    val retrofit: Retrofit by lazy {
-        Retrofit.Builder()
+    fun resetClient() {
+        synchronized(this) {
+            retrofitInstance = null
+        }
+    }
+
+    private fun buildRetrofit(): Retrofit {
+        return Retrofit.Builder()
             .baseUrl(ApiConfig.BASE_URL)
             .client(okHttpClient)
             .addConverterFactory(GsonConverterFactory.create(gson))

@@ -67,6 +67,8 @@ enum class Screen {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Ensure UserSessionManager singleton is eagerly initialized with application context
+        UserSessionManager.getInstance(applicationContext)
         enableEdgeToEdge()
         setContent {
             NritahubTheme {
