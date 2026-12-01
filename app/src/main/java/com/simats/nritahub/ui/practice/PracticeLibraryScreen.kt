@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -32,16 +35,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -61,25 +61,20 @@ import com.simats.nritahub.ui.theme.SoftLavenderBadge
 fun PracticeLibraryScreen(
     viewModel: PracticeLibraryViewModel = remember { PracticeLibraryViewModel() },
     onNavigateToHome: () -> Unit,
-    onNavigateToResourceDetail: () -> Unit,
+    onNavigateToAssignment: (Int) -> Unit,
     onNavigateToSchedule: () -> Unit = {},
-    onNavigateToProgress: () -> Unit = {},
-    onNavigateToProfile: () -> Unit = {}
+    onNavigateToProgress: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
     LaunchedEffect(uiState.navigationEvent) {
-        when (uiState.navigationEvent) {
+        when (val event = uiState.navigationEvent) {
             PracticeLibraryNavigationEvent.NavigateToHome -> {
                 onNavigateToHome()
                 viewModel.onNavigationHandled()
             }
-            PracticeLibraryNavigationEvent.OpenReference -> {
-                onNavigateToResourceDetail()
-                viewModel.onNavigationHandled()
-            }
-            PracticeLibraryNavigationEvent.UploadHomeworkVideo -> {
-                onNavigateToResourceDetail()
+            is PracticeLibraryNavigationEvent.OpenAssignment -> {
+                onNavigateToAssignment(event.homeworkId)
                 viewModel.onNavigationHandled()
             }
             PracticeLibraryNavigationEvent.None -> {}
@@ -88,8 +83,8 @@ fun PracticeLibraryScreen(
 
     PracticeLibraryContent(
         uiState = uiState,
-        onToggleCheckItem = viewModel::toggleCheckItem,
-        onUploadHomeworkClick = viewModel::onUploadHomeworkClicked,
+        onAssignmentClick = viewModel::onAssignmentClicked,
+        onRetryClick = viewModel::loadDailySadhana,
         onTabSelect = { tab ->
             when (tab) {
                 HomeTab.HOME -> onNavigateToHome()
@@ -97,23 +92,21 @@ fun PracticeLibraryScreen(
                 HomeTab.PRACTICE -> viewModel.onTabSelected(tab)
                 HomeTab.PROGRESS -> onNavigateToProgress()
             }
-        },
-        onReferenceClick = viewModel::onReferenceClicked
+        }
     )
 }
 
 @Composable
 fun PracticeLibraryContent(
     uiState: PracticeLibraryUiState,
-    onToggleCheckItem: (Int) -> Unit,
-    onUploadHomeworkClick: () -> Unit,
-    onTabSelect: (HomeTab) -> Unit,
-    onReferenceClick: () -> Unit
+    onAssignmentClick: (Int) -> Unit,
+    onRetryClick: () -> Unit = {},
+    onTabSelect: (HomeTab) -> Unit
 ) {
     Scaffold(
         containerColor = CreamBackground,
         bottomBar = {
-            // Bottom 5-Tab Navigation Bar
+            // Bottom 4-Tab Navigation Bar
             Card(
                 shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
                 colors = CardDefaults.cardColors(containerColor = CardBackground),
@@ -162,468 +155,303 @@ fun PracticeLibraryContent(
             // Header Bar
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .background(SoftLavenderBadge),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Canvas(modifier = Modifier.size(12.dp)) {
-                            val w = size.width
-                            val h = size.height
-                            drawPath(
-                                path = Path().apply {
-                                    moveTo(w * 0.5f, 0f)
-                                    lineTo(w, h * 0.35f)
-                                    lineTo(0f, h * 0.35f)
-                                    close()
-                                },
-                                color = DeepPlum
-                            )
-                            drawLine(color = DeepPlum, start = Offset(w * 0.25f, h * 0.45f), end = Offset(w * 0.25f, h * 0.9f), strokeWidth = 2f)
-                            drawLine(color = DeepPlum, start = Offset(w * 0.75f, h * 0.45f), end = Offset(w * 0.75f, h * 0.9f), strokeWidth = 2f)
-                        }
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(SoftLavenderBadge),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Canvas(modifier = Modifier.size(12.dp)) {
+                        val w = size.width
+                        val h = size.height
+                        drawPath(
+                            path = Path().apply {
+                                moveTo(w * 0.5f, 0f)
+                                lineTo(w, h * 0.35f)
+                                lineTo(0f, h * 0.35f)
+                                close()
+                            },
+                            color = DeepPlum
+                        )
+                        drawLine(color = DeepPlum, start = Offset(w * 0.25f, h * 0.45f), end = Offset(w * 0.25f, h * 0.9f), strokeWidth = 2f)
+                        drawLine(color = DeepPlum, start = Offset(w * 0.75f, h * 0.45f), end = Offset(w * 0.75f, h * 0.9f), strokeWidth = 2f)
                     }
-                }
-
-                // Three dots trailing icon
-                Canvas(modifier = Modifier.size(16.dp)) {
-                    val r = 1.8.dp.toPx()
-                    val centerY = size.height / 2
-                    val w = size.width
-                    drawCircle(color = MediumMaroonText, radius = r, center = Offset(w * 0.2f, centerY))
-                    drawCircle(color = MediumMaroonText, radius = r, center = Offset(w * 0.5f, centerY))
-                    drawCircle(color = MediumMaroonText, radius = r, center = Offset(w * 0.8f, centerY))
                 }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Main Title
+            // Main Title (comma removed)
             Text(
                 text = uiState.title,
                 fontFamily = FontFamily.Serif,
-                fontSize = 32.sp,
+                fontSize = 30.sp,
+                lineHeight = 36.sp,
                 color = DarkMaroonText
             )
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
-            // Section 1: Practice Schedule
             Text(
-                text = "Practice schedule",
-                fontFamily = FontFamily.Serif,
-                fontSize = 22.sp,
-                color = DarkMaroonText
+                text = uiState.subtitle,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MediumMaroonText
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = CardBackground),
-                border = BorderStroke(1.dp, CardBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
+            if (uiState.isLoading) {
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(18.dp)
+                        .padding(vertical = 32.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    uiState.scheduleItems.forEachIndexed { index, item ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = item.title,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = DarkMaroonText
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = item.detail,
-                                    fontSize = 13.sp,
-                                    color = MutedBodyText
-                                )
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .background(SoftLavenderBadge, shape = RoundedCornerShape(12.dp))
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = "Assigned",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = DeepPlum
-                                )
-                            }
-                        }
-
-                        if (index < uiState.scheduleItems.size - 1) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                            HorizontalDivider(color = CardBorder, thickness = 1.dp)
-                            Spacer(modifier = Modifier.height(12.dp))
-                        }
-                    }
+                    CircularProgressIndicator(color = DeepPlum, strokeWidth = 2.dp)
                 }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // Section 2: Reference Videos & Notes
-            Text(
-                text = "Reference videos & notes",
-                fontFamily = FontFamily.Serif,
-                fontSize = 22.sp,
-                color = DarkMaroonText
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = CardBackground),
-                border = BorderStroke(1.dp, CardBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    uiState.referenceMaterials.forEachIndexed { index, material ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onReferenceClick() }
-                                .padding(16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(SoftLavenderBadge),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Canvas(modifier = Modifier.size(16.dp)) {
-                                        val w = size.width
-                                        val h = size.height
-                                        if (material.isVideo) {
-                                            drawPath(
-                                                path = Path().apply {
-                                                    moveTo(w * 0.35f, h * 0.2f)
-                                                    lineTo(w * 0.8f, h * 0.5f)
-                                                    lineTo(w * 0.35f, h * 0.8f)
-                                                    close()
-                                                },
-                                                color = DeepPlum
-                                            )
-                                        } else {
-                                            drawPath(
-                                                path = Path().apply {
-                                                    addRoundRect(
-                                                        RoundRect(
-                                                            rect = Rect(0f, 0f, w, h),
-                                                            cornerRadius = CornerRadius(3f, 3f)
-                                                        )
-                                                    )
-                                                },
-                                                color = DeepPlum,
-                                                style = Stroke(width = 1.5.dp.toPx())
-                                            )
-                                        }
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.width(12.dp))
-
-                                Column {
-                                    Text(
-                                        text = material.title,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = DarkMaroonText
-                                    )
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(
-                                        text = material.typeLabel,
-                                        fontSize = 12.sp,
-                                        color = MutedBodyText
-                                    )
-                                }
-                            }
-
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = if (material.isVideo) "Open" else "View",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = DeepPlum
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Canvas(modifier = Modifier.size(12.dp)) {
-                                    val w = size.width
-                                    val h = size.height
-                                    val stroke = 1.5.dp.toPx()
-                                    drawLine(color = DeepPlum, start = Offset(0f, h / 2), end = Offset(w, h / 2), strokeWidth = stroke, cap = StrokeCap.Round)
-                                    drawLine(color = DeepPlum, start = Offset(w * 0.6f, h * 0.2f), end = Offset(w, h / 2), strokeWidth = stroke, cap = StrokeCap.Round)
-                                    drawLine(color = DeepPlum, start = Offset(w * 0.6f, h * 0.8f), end = Offset(w, h / 2), strokeWidth = stroke, cap = StrokeCap.Round)
-                                }
-                            }
-                        }
-
-                        if (index < uiState.referenceMaterials.size - 1) {
-                            HorizontalDivider(
-                                color = CardBorder,
-                                thickness = 1.dp,
-                                modifier = Modifier.padding(horizontal = 16.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // Section 3: Upload Your Homework Videos
-            Text(
-                text = uiState.uploadHomeworkTitle,
-                fontFamily = FontFamily.Serif,
-                fontSize = 22.sp,
-                color = DarkMaroonText
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Text(
-                text = uiState.uploadHomeworkSubtitle,
-                fontSize = 12.sp,
-                color = MutedBodyText
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = SoftLavenderBadge),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onUploadHomeworkClick() }
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+            } else if (uiState.errorMessage != null) {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE)),
+                    border = BorderStroke(1.dp, Color(0xFFFFCDD2)),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(CardBackground),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Canvas(modifier = Modifier.size(20.dp)) {
-                                val w = size.width
-                                val h = size.height
-                                drawPath(
-                                    path = Path().apply {
-                                        addRoundRect(
-                                            RoundRect(
-                                                rect = Rect(0f, h * 0.2f, w * 0.7f, h * 0.8f),
-                                                cornerRadius = CornerRadius(4f, 4f)
-                                            )
-                                        )
-                                        moveTo(w * 0.7f, h * 0.4f)
-                                        lineTo(w, h * 0.25f)
-                                        lineTo(w, h * 0.75f)
-                                        lineTo(w * 0.7f, h * 0.6f)
-                                        close()
-                                    },
-                                    color = DeepPlum
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.width(12.dp))
-
-                        Column {
-                            Text(
-                                text = "Record or select video",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = DarkMaroonText
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "MP4, MOV · Up to 50 MB",
-                                fontSize = 12.sp,
-                                color = MutedBodyText
-                            )
-                        }
-                    }
-
-                    Box(
+                    Row(
                         modifier = Modifier
-                            .background(DeepPlum, shape = RoundedCornerShape(14.dp))
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Upload",
+                            text = uiState.errorMessage,
+                            color = Color(0xFFC62828),
                             fontSize = 12.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = "Retry",
+                            color = Color(0xFFC62828),
                             fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            fontSize = 12.sp,
+                            modifier = Modifier
+                                .clickable { onRetryClick() }
+                                .padding(start = 12.dp)
+                        )
+                    }
+                }
+            } else if (uiState.assignedItems.isEmpty()) {
+                // Empty state when no Daily Sadhana practice tasks are assigned
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = CardBackground),
+                    border = BorderStroke(1.dp, CardBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .background(SoftLavenderBadge, shape = RoundedCornerShape(12.dp))
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = "YOUR DAILY SADHANA",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp,
+                                color = DeepPlum
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Text(
+                            text = "No practice tasks assigned yet.",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = DarkMaroonText,
+                            textAlign = TextAlign.Center
+                        )
+
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        Text(
+                            text = "Your instructor's assigned practice will appear here.",
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                            color = MutedBodyText,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    uiState.assignedItems.forEach { item ->
+                        DailySadhanaPracticeCard(
+                            item = item,
+                            onClick = { onAssignmentClick(item.homeworkId) }
                         )
                     }
                 }
             }
 
             Spacer(modifier = Modifier.height(20.dp))
+        }
+    }
+}
 
-            // Section 4: Instructor Evaluation
-            Text(
-                text = uiState.evaluationTitle,
-                fontFamily = FontFamily.Serif,
-                fontSize = 22.sp,
-                color = DarkMaroonText
-            )
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DailySadhanaPracticeCard(
+    item: DailySadhanaItem,
+    onClick: () -> Unit
+) {
+    val isReviewed = item.submissionStatus.equals("Reviewed", ignoreCase = true)
+    val statusText = when {
+        isReviewed -> "Reviewed"
+        item.isSubmitted -> "Submitted · Pending Review"
+        else -> "Assigned"
+    }
+    val statusBg = when {
+        isReviewed -> Color(0xFFE8F5E9)
+        item.isSubmitted -> Color(0xFFFFF3E0)
+        else -> SoftLavenderBadge
+    }
+    val statusColor = when {
+        isReviewed -> Color(0xFF2E7D32)
+        item.isSubmitted -> Color(0xFFE65100)
+        else -> DeepPlum
+    }
 
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Text(
-                text = "Evaluated & filled by your instructor (${uiState.instructorName})",
-                fontSize = 12.sp,
-                color = MutedBodyText
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFF3ECE5)),
-                modifier = Modifier.fillMaxWidth()
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = CardBackground),
+        border = BorderStroke(1.dp, CardBorder),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp)
+        ) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                itemVerticalAlignment = Alignment.CenterVertically
             ) {
-                Column(
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(18.dp)
+                        .background(SoftLavenderBadge, shape = RoundedCornerShape(12.dp))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
-                    uiState.evaluationChecklist.forEachIndexed { index, item ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onToggleCheckItem(index) }
-                                .padding(vertical = 6.dp)
-                        ) {
-                            Canvas(modifier = Modifier.size(20.dp)) {
-                                val r = size.width / 2
-                                if (item.isChecked) {
-                                    drawCircle(color = Color(0xFF2E7D32), radius = r)
-                                    drawPath(
-                                        path = Path().apply {
-                                            moveTo(r * 0.5f, r)
-                                            lineTo(r * 0.85f, r * 1.35f)
-                                            lineTo(r * 1.5f, r * 0.65f)
-                                        },
-                                        color = Color.White,
-                                        style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round)
-                                    )
-                                } else {
-                                    drawCircle(color = CardBorder, radius = r, style = Stroke(width = 1.5.dp.toPx()))
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.width(12.dp))
-
-                            Text(
-                                text = item.criteriaName,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = DarkMaroonText
-                            )
-                        }
-
-                        if (index < uiState.evaluationChecklist.size - 1) {
-                            HorizontalDivider(
-                                color = CardBorder,
-                                thickness = 1.dp,
-                                modifier = Modifier.padding(vertical = 4.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Instructor Comment Box
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = SoftLavenderBadge),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(CardBackground),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Canvas(modifier = Modifier.size(14.dp)) {
-                            val w = size.width
-                            val h = size.height
-                            drawPath(
-                                path = Path().apply {
-                                    addRoundRect(
-                                        RoundRect(
-                                            rect = Rect(0f, 0f, w, h * 0.75f),
-                                            cornerRadius = CornerRadius(6f, 6f)
-                                        )
-                                    )
-                                    moveTo(w * 0.2f, h * 0.75f)
-                                    lineTo(w * 0.1f, h)
-                                    lineTo(w * 0.4f, h * 0.75f)
-                                },
-                                color = DeepPlum,
-                                style = Stroke(width = 1.5.dp.toPx())
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.width(10.dp))
-
                     Text(
-                        text = uiState.instructorComment,
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp,
+                        text = item.topicOrStyle,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
                         color = DeepPlum
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .background(statusBg, shape = RoundedCornerShape(12.dp))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = statusText,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = statusColor
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = item.title,
+                fontFamily = FontFamily.Serif,
+                fontSize = 22.sp,
+                lineHeight = 27.sp,
+                fontWeight = FontWeight.Bold,
+                color = DarkMaroonText
+            )
+
+            if (item.description.isNotBlank()) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = item.description,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    color = MutedBodyText
+                )
+            }
+
+            if (item.metaLine.isNotBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = item.metaLine,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MediumMaroonText
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            HorizontalDivider(color = CardBorder, thickness = 1.dp)
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (item.hasReferenceVideo) "Includes reference demonstration" else "Practice assignment",
+                    fontSize = 11.sp,
+                    color = MutedBodyText,
+                    modifier = Modifier.weight(1f)
+                )
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = when {
+                            isReviewed -> "View feedback"
+                            item.isSubmitted -> "View submission"
+                            else -> "Open practice"
+                        },
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = DeepPlum
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Canvas(modifier = Modifier.size(12.dp)) {
+                        val w = size.width
+                        val h = size.height
+                        val stroke = 1.5.dp.toPx()
+                        drawLine(color = DeepPlum, start = Offset(0f, h / 2), end = Offset(w, h / 2), strokeWidth = stroke, cap = StrokeCap.Round)
+                        drawLine(color = DeepPlum, start = Offset(w * 0.6f, h * 0.2f), end = Offset(w, h / 2), strokeWidth = stroke, cap = StrokeCap.Round)
+                        drawLine(color = DeepPlum, start = Offset(w * 0.6f, h * 0.8f), end = Offset(w, h / 2), strokeWidth = stroke, cap = StrokeCap.Round)
+                    }
+                }
+            }
         }
     }
 }
@@ -634,10 +462,8 @@ fun PracticeLibraryScreenPreview() {
     NritahubTheme {
         PracticeLibraryContent(
             uiState = PracticeLibraryUiState(),
-            onToggleCheckItem = {},
-            onUploadHomeworkClick = {},
-            onTabSelect = {},
-            onReferenceClick = {}
+            onAssignmentClick = {},
+            onTabSelect = {}
         )
     }
 }

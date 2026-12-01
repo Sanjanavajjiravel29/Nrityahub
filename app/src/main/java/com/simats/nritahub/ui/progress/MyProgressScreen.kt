@@ -63,6 +63,10 @@ fun MyProgressScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
+    LaunchedEffect(Unit) {
+        viewModel.loadProgress()
+    }
+
     LaunchedEffect(uiState.navigationEvent) {
         when (uiState.navigationEvent) {
             MyProgressNavigationEvent.NavigateToHome -> {
@@ -229,7 +233,7 @@ fun MyProgressContent(
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Text(
-                        text = "${uiState.attendancePercentage} · Excellent",
+                        text = uiState.attendanceBadgeLabel,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF2E7D32)
@@ -420,7 +424,7 @@ fun MyProgressContent(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "MI",
+                                text = uiState.instructorInitials,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = DeepPlum

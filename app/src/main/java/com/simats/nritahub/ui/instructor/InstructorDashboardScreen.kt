@@ -98,14 +98,62 @@ fun InstructorDashboardScreen(
                 InstructorTab.BATCHES -> onNavigateToBatches()
                 InstructorTab.REVIEWS -> onReviewClicked(null)
                 InstructorTab.PROFILE -> onNavigateToProfile()
-                else -> viewModel.onTabSelected(tab)
+                InstructorTab.TODAY -> viewModel.onTabSelected(tab)
             }
         },
         onMarkAttendanceClick = viewModel::onMarkAttendanceClicked,
-        onReviewClick = viewModel::onReviewClicked,
+        onReviewClick = { subId -> viewModel.onReviewClicked(subId) },
         onNotificationsClick = viewModel::onNotificationsClicked,
         onReferenceLibraryClick = onNavigateToReferenceLibrary
     )
+}
+
+@Composable
+fun InstructorBottomNavigationBar(
+    selectedTab: InstructorTab,
+    onTabSelect: (InstructorTab) -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        colors = CardDefaults.cardColors(containerColor = CardBackground),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = BorderStroke(1.dp, CardBorder),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 10.dp, horizontal = 8.dp),
+            horizontalArrangement = Arrangement.SpaceAround,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            InstructorTab.entries.forEach { tab ->
+                val isSelected = selectedTab == tab
+                val contentColor = if (isSelected) DeepPlum else MutedBodyText
+
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable {
+                            if (!isSelected) {
+                                onTabSelect(tab)
+                            }
+                        }
+                ) {
+                    InstructorTabIcon(tab = tab, color = contentColor)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = tab.name.lowercase().replaceFirstChar { it.uppercase() },
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                        color = contentColor
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -113,50 +161,17 @@ fun InstructorDashboardContent(
     uiState: InstructorDashboardUiState,
     onTabSelect: (InstructorTab) -> Unit,
     onMarkAttendanceClick: () -> Unit,
-    onReviewClick: () -> Unit = {},
+    onReviewClick: (Int?) -> Unit = {},
     onNotificationsClick: () -> Unit = {},
     onReferenceLibraryClick: () -> Unit = {}
 ) {
     Scaffold(
         containerColor = CreamBackground,
         bottomBar = {
-            // Bottom 4-Tab Navigation Bar (Instructor)
-            Card(
-                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-                colors = CardDefaults.cardColors(containerColor = CardBackground),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                border = BorderStroke(1.dp, CardBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 10.dp, horizontal = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceAround,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    InstructorTab.entries.forEach { tab ->
-                        val isSelected = uiState.selectedTab == tab
-                        val contentColor = if (isSelected) DeepPlum else MutedBodyText
-
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable { onTabSelect(tab) }
-                        ) {
-                            InstructorTabIcon(tab = tab, color = contentColor)
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = tab.name.lowercase().replaceFirstChar { it.uppercase() },
-                                fontSize = 11.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = contentColor
-                            )
-                        }
-                    }
-                }
-            }
+            InstructorBottomNavigationBar(
+                selectedTab = uiState.selectedTab,
+                onTabSelect = onTabSelect
+            )
         }
     ) { innerPadding ->
         Column(
@@ -202,7 +217,8 @@ fun InstructorDashboardContent(
                     text = uiState.dateAndAcademyText,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = MediumMaroonText
+                    color = MediumMaroonText,
+                    modifier = Modifier.weight(1f)
                 )
             }
 
@@ -213,7 +229,6 @@ fun InstructorDashboardContent(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Card 1
                 Card(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = CardBackground),
@@ -230,21 +245,20 @@ fun InstructorDashboardContent(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Classes today",
+                            text = "Teaching batches",
                             fontSize = 11.sp,
                             color = MutedBodyText
                         )
                     }
                 }
 
-                // Card 2
                 Card(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = CardBackground),
                     border = BorderStroke(1.dp, CardBorder),
                     modifier = Modifier
                         .weight(1f)
-                        .clickable { onReviewClick() }
+                        .clickable { onReviewClick(null) }
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text(
@@ -263,7 +277,6 @@ fun InstructorDashboardContent(
                     }
                 }
 
-                // Card 3
                 Card(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = CardBackground),
@@ -290,8 +303,6 @@ fun InstructorDashboardContent(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-                        Spacer(modifier = Modifier.height(16.dp))
-
             // Homework & Assignments Quick Action Entry Card
             Card(
                 shape = RoundedCornerShape(18.dp),
@@ -299,7 +310,7 @@ fun InstructorDashboardContent(
                 border = BorderStroke(1.dp, CardBorder),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onReviewClick() }
+                    .clickable { onReviewClick(null) }
             ) {
                 Row(
                     modifier = Modifier
@@ -335,7 +346,7 @@ fun InstructorDashboardContent(
 
                         Spacer(modifier = Modifier.width(12.dp))
 
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Homework & Assignments",
                                 fontSize = 15.sp,
@@ -350,6 +361,8 @@ fun InstructorDashboardContent(
                             )
                         }
                     }
+
+                    Spacer(modifier = Modifier.width(8.dp))
 
                     Box(
                         modifier = Modifier
@@ -399,7 +412,7 @@ fun InstructorDashboardContent(
                                 val w = size.width
                                 val h = size.height
                                 drawPath(
-                                    path = androidx.compose.ui.graphics.Path().apply {
+                                    path = Path().apply {
                                         moveTo(w * 0.3f, h * 0.15f)
                                         lineTo(w * 0.85f, h * 0.5f)
                                         lineTo(w * 0.3f, h * 0.85f)
@@ -412,7 +425,7 @@ fun InstructorDashboardContent(
 
                         Spacer(modifier = Modifier.width(12.dp))
 
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Reference Video Library",
                                 fontSize = 15.sp,
@@ -427,6 +440,8 @@ fun InstructorDashboardContent(
                             )
                         }
                     }
+
+                    Spacer(modifier = Modifier.width(8.dp))
 
                     Box(
                         modifier = Modifier
@@ -455,159 +470,193 @@ fun InstructorDashboardContent(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Class Card 1
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = CardBackground),
-                border = BorderStroke(1.dp, CardBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(18.dp)
+            if (uiState.teachingBatches.isEmpty()) {
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = CardBackground),
+                    border = BorderStroke(1.dp, CardBorder),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Box(
+                    Column(
                         modifier = Modifier
-                            .background(SoftLavenderBadge, shape = RoundedCornerShape(12.dp))
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                            .fillMaxWidth()
+                            .padding(18.dp)
                     ) {
                         Text(
-                            text = uiState.class1Time,
-                            fontSize = 10.sp,
+                            text = "No assigned batches loaded yet.",
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = DeepPlum
+                            color = DarkMaroonText
                         )
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Text(
-                        text = uiState.class1Title,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = DarkMaroonText
-                    )
-
-                    Spacer(modifier = Modifier.height(2.dp))
-
-                    Text(
-                        text = uiState.class1Detail,
-                        fontSize = 12.sp,
-                        color = MutedBodyText
-                    )
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = uiState.class1Status,
+                            text = "Your active teaching batches will appear here.",
                             fontSize = 12.sp,
                             color = MutedBodyText
                         )
-
-                        Box(
-                            modifier = Modifier
-                                .background(Color(0xFFFDF3E5), shape = RoundedCornerShape(12.dp))
-                                .padding(horizontal = 12.dp, vertical = 4.dp)
-                        ) {
-                            Text(
-                                text = uiState.class1Badge,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFA05C1C)
-                            )
-                        }
                     }
                 }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Class Card 2 (Active Lavender Card)
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = SoftLavenderBadge),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(20.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .background(CardBackground, shape = RoundedCornerShape(12.dp))
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = uiState.class2Time,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = DeepPlum
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Text(
-                        text = uiState.class2Title,
-                        fontFamily = FontFamily.Serif,
-                        fontSize = 22.sp,
-                        color = DarkMaroonText
-                    )
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    Text(
-                        text = uiState.class2Detail,
-                        fontSize = 13.sp,
-                        color = MutedBodyText
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Button(
-                        onClick = onMarkAttendanceClick,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color.White,
-                            contentColor = DeepPlum
-                        ),
-                        shape = RoundedCornerShape(20.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                    ) {
-                        Row(
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Mark attendance",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = DeepPlum
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Canvas(modifier = Modifier.size(16.dp)) {
-                                val w = size.width
-                                val h = size.height
-                                drawPath(
-                                    path = Path().apply {
-                                        addRoundRect(
-                                            RoundRect(
-                                                rect = Rect(0f, h * 0.15f, w, h * 0.85f),
-                                                cornerRadius = CornerRadius(4f, 4f)
-                                            )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    uiState.teachingBatches.forEach { batch ->
+                        if (batch.isHighlighted) {
+                            Card(
+                                shape = RoundedCornerShape(20.dp),
+                                colors = CardDefaults.cardColors(containerColor = SoftLavenderBadge),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(20.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .background(CardBackground, shape = RoundedCornerShape(12.dp))
+                                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(
+                                            text = batch.timeText,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = DeepPlum
                                         )
-                                    },
-                                    color = DeepPlum,
-                                    style = Stroke(width = 1.5.dp.toPx())
-                                )
+                                    }
+
+                                    Spacer(modifier = Modifier.height(10.dp))
+
+                                    Text(
+                                        text = batch.title,
+                                        fontFamily = FontFamily.Serif,
+                                        fontSize = 22.sp,
+                                        color = DarkMaroonText
+                                    )
+
+                                    Spacer(modifier = Modifier.height(4.dp))
+
+                                    Text(
+                                        text = batch.detailText,
+                                        fontSize = 13.sp,
+                                        color = MutedBodyText
+                                    )
+
+                                    Spacer(modifier = Modifier.height(16.dp))
+
+                                    Button(
+                                        onClick = onMarkAttendanceClick,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = Color.White,
+                                            contentColor = DeepPlum
+                                        ),
+                                        shape = RoundedCornerShape(20.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(48.dp)
+                                    ) {
+                                        Row(
+                                            horizontalArrangement = Arrangement.Center,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = "Mark attendance",
+                                                fontSize = 15.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = DeepPlum
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Canvas(modifier = Modifier.size(16.dp)) {
+                                                val w = size.width
+                                                val h = size.height
+                                                drawPath(
+                                                    path = Path().apply {
+                                                        addRoundRect(
+                                                            RoundRect(
+                                                                rect = Rect(0f, h * 0.15f, w, h * 0.85f),
+                                                                cornerRadius = CornerRadius(4f, 4f)
+                                                            )
+                                                        )
+                                                    },
+                                                    color = DeepPlum,
+                                                    style = Stroke(width = 1.5.dp.toPx())
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            Card(
+                                shape = RoundedCornerShape(20.dp),
+                                colors = CardDefaults.cardColors(containerColor = CardBackground),
+                                border = BorderStroke(1.dp, CardBorder),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(18.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .background(SoftLavenderBadge, shape = RoundedCornerShape(12.dp))
+                                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(
+                                            text = batch.timeText,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = DeepPlum
+                                        )
+                                    }
+
+                                    Spacer(modifier = Modifier.height(10.dp))
+
+                                    Text(
+                                        text = batch.title,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = DarkMaroonText
+                                    )
+
+                                    Spacer(modifier = Modifier.height(2.dp))
+
+                                    Text(
+                                        text = batch.detailText,
+                                        fontSize = 12.sp,
+                                        color = MutedBodyText
+                                    )
+
+                                    Spacer(modifier = Modifier.height(14.dp))
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = batch.scheduleText,
+                                            fontSize = 12.sp,
+                                            color = MutedBodyText,
+                                            modifier = Modifier.weight(1f)
+                                        )
+
+                                        Spacer(modifier = Modifier.width(8.dp))
+
+                                        Box(
+                                            modifier = Modifier
+                                                .background(Color(0xFFFDF3E5), shape = RoundedCornerShape(12.dp))
+                                                .clickable { onMarkAttendanceClick() }
+                                                .padding(horizontal = 12.dp, vertical = 4.dp)
+                                        ) {
+                                            Text(
+                                                text = "Attendance",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color(0xFFA05C1C)
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -626,14 +675,16 @@ fun InstructorDashboardContent(
                     text = "Practice waiting for you",
                     fontFamily = FontFamily.Serif,
                     fontSize = 22.sp,
-                    color = DarkMaroonText
+                    color = DarkMaroonText,
+                    modifier = Modifier.weight(1f)
                 )
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "Review All →",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = DeepPlum,
-                    modifier = Modifier.clickable { onReviewClick() }
+                    modifier = Modifier.clickable { onReviewClick(null) }
                 )
             }
 
@@ -646,57 +697,68 @@ fun InstructorDashboardContent(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    uiState.reviewItems.forEachIndexed { index, item ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onReviewClick() }
-                                .padding(16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = item.studentNameAndTopic,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = DarkMaroonText
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = item.submissionDetail,
-                                    fontSize = 12.sp,
-                                    color = MutedBodyText
-                                )
-                            }
-
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (item.isHighlighted) {
+                    if (uiState.reviewItems.isEmpty()) {
+                        Text(
+                            text = "No student practice submissions awaiting review.",
+                            fontSize = 13.sp,
+                            color = MutedBodyText,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    } else {
+                        uiState.reviewItems.forEachIndexed { index, item ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onReviewClick(item.id) }
+                                    .padding(16.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Review",
-                                        fontSize = 13.sp,
+                                        text = item.studentNameAndTopic,
+                                        fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = DeepPlum
+                                        color = DarkMaroonText
                                     )
-                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = item.submissionDetail,
+                                        fontSize = 12.sp,
+                                        color = MutedBodyText
+                                    )
                                 }
 
-                                Canvas(modifier = Modifier.size(12.dp)) {
-                                    val w = size.width
-                                    val h = size.height
-                                    val stroke = 1.5.dp.toPx()
-                                    drawLine(color = DeepPlum, start = Offset(0f, 0f), end = Offset(w, h / 2), strokeWidth = stroke, cap = StrokeCap.Round)
-                                    drawLine(color = DeepPlum, start = Offset(w, h / 2), end = Offset(0f, h), strokeWidth = stroke, cap = StrokeCap.Round)
+                                Spacer(modifier = Modifier.width(8.dp))
+
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (item.isHighlighted) {
+                                        Text(
+                                            text = "Review",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = DeepPlum
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                    }
+
+                                    Canvas(modifier = Modifier.size(12.dp)) {
+                                        val w = size.width
+                                        val h = size.height
+                                        val stroke = 1.5.dp.toPx()
+                                        drawLine(color = DeepPlum, start = Offset(0f, 0f), end = Offset(w, h / 2), strokeWidth = stroke, cap = StrokeCap.Round)
+                                        drawLine(color = DeepPlum, start = Offset(w, h / 2), end = Offset(0f, h), strokeWidth = stroke, cap = StrokeCap.Round)
+                                    }
                                 }
                             }
-                        }
 
-                        if (index < uiState.reviewItems.size - 1) {
-                            HorizontalDivider(
-                                color = CardBorder,
-                                thickness = 1.dp,
-                                modifier = Modifier.padding(horizontal = 16.dp)
-                            )
+                            if (index < uiState.reviewItems.size - 1) {
+                                HorizontalDivider(
+                                    color = CardBorder,
+                                    thickness = 1.dp,
+                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -723,7 +785,6 @@ fun InstructorDashboardContent(
                             .background(CardBackground),
                         contentAlignment = Alignment.Center
                     ) {
-                        // Heart Icon
                         Canvas(modifier = Modifier.size(14.dp)) {
                             val w = size.width
                             val h = size.height
@@ -745,7 +806,8 @@ fun InstructorDashboardContent(
                         text = uiState.encouragementNotice,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
-                        color = DeepPlum
+                        color = DeepPlum,
+                        modifier = Modifier.weight(1f)
                     )
                 }
             }

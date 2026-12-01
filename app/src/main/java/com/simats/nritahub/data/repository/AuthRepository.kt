@@ -5,6 +5,7 @@ import com.simats.nritahub.data.remote.RetrofitClient
 import com.simats.nritahub.data.remote.api.AuthApiService
 import com.simats.nritahub.data.remote.dto.LoginRequest
 import com.simats.nritahub.data.remote.dto.LoginResponse
+import com.simats.nritahub.data.remote.dto.UserDto
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
@@ -63,6 +64,28 @@ class AuthRepository(
             AuthResult.Error("Network error: ${e.localizedMessage ?: "Failed to connect to the academy server."}")
         } catch (e: Exception) {
             AuthResult.Error("An unexpected error occurred: ${e.localizedMessage ?: "Please try again."}")
+        }
+    }
+
+    /**
+     * Fetches the authenticated user's full profile and active enrolled batches.
+     */
+    suspend fun fetchProfile(): Result<UserDto> {
+        return try {
+            val response = authApiService.fetchProfile()
+            if (response.isSuccessful) {
+                val profile = response.body()?.profile
+                if (response.body()?.success == true && profile != null) {
+                    Result.success(profile)
+                } else {
+                    Result.failure(Exception(response.body()?.message ?: "Failed to load profile."))
+                }
+            } else {
+                val parsedMessage = parseErrorMessage(response.errorBody()?.string())
+                Result.failure(Exception(parsedMessage ?: "Failed to load profile (HTTP ${response.code()})."))
+            }
+        } catch (e: Exception) {
+            Result.failure(Exception(e.localizedMessage ?: "Failed to load profile."))
         }
     }
 

@@ -27,6 +27,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -47,8 +48,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,7 +70,7 @@ import com.simats.nritahub.ui.theme.SoftLavenderBadge
 fun StudentHomeScreen(
     viewModel: StudentHomeViewModel = remember { StudentHomeViewModel() },
     onNavigateToClassDetails: () -> Unit,
-    onNavigateToSadhana: () -> Unit,
+    onNavigateToSadhana: (Int?) -> Unit,
     onNavigateToEvents: () -> Unit,
     onNavigateToNotifications: () -> Unit = {},
     onNavigateToFees: () -> Unit = {},
@@ -78,6 +82,10 @@ fun StudentHomeScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var showLogoutDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        viewModel.loadStudentDashboard()
+    }
 
     if (showLogoutDialog) {
         AlertDialog(
@@ -128,13 +136,13 @@ fun StudentHomeScreen(
     }
 
     LaunchedEffect(uiState.navigationEvent) {
-        when (uiState.navigationEvent) {
+        when (val event = uiState.navigationEvent) {
             StudentHomeNavigationEvent.ViewClassDetails -> {
                 onNavigateToClassDetails()
                 viewModel.onNavigationHandled()
             }
-            StudentHomeNavigationEvent.OpenSadhana -> {
-                onNavigateToSadhana()
+            is StudentHomeNavigationEvent.OpenSadhana -> {
+                onNavigateToSadhana(event.homeworkId)
                 viewModel.onNavigationHandled()
             }
             StudentHomeNavigationEvent.ExploreEvents -> {
@@ -366,7 +374,7 @@ fun StudentHomeContent(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Next Class Banner Card ("Find your rhythm")
+            // Class Schedule Card (Clean single-column responsive layout supporting single & multiple batches)
             Card(
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = SoftLavenderBadge),
@@ -377,52 +385,93 @@ fun StudentHomeContent(
                         .fillMaxWidth()
                         .padding(20.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = uiState.nextClassBadge,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.8.sp,
-                            color = DeepPlum
-                        )
-                        Text(
-                            text = uiState.nextClassDate,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = DarkMaroonText
-                        )
-                    }
+                    Text(
+                        text = uiState.nextClassBadge,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.9.sp,
+                        color = DeepPlum
+                    )
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    Text(
-                        text = uiState.nextClassTitle,
-                        fontFamily = FontFamily.Serif,
-                        fontSize = 24.sp,
-                        color = DarkMaroonText
-                    )
+                    if (uiState.scheduleCards.isEmpty()) {
+                        Text(
+                            text = uiState.nextClassTitle,
+                            fontFamily = FontFamily.Serif,
+                            fontSize = 21.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = DarkMaroonText
+                        )
+                        if (uiState.scheduleEmptyMessage.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = uiState.scheduleEmptyMessage,
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp,
+                                color = MutedBodyText
+                            )
+                        }
+                    } else {
+                        uiState.scheduleCards.forEachIndexed { index, schedule ->
+                            Text(
+                                text = schedule.batchName,
+                                fontFamily = FontFamily.Serif,
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = DarkMaroonText
+                            )
 
-                    Spacer(modifier = Modifier.height(6.dp))
+                            if (schedule.classDaysText.isNotBlank()) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = schedule.classDaysText,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    lineHeight = 20.sp,
+                                    color = DeepPlum,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
 
-                    Text(
-                        text = uiState.nextClassReminderText,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = DarkMaroonText
-                    )
+                            if (schedule.timingText.isNotBlank()) {
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = schedule.timingText,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = DarkMaroonText,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
 
-                    Spacer(modifier = Modifier.height(2.dp))
+                            if (schedule.studioText.isNotBlank()) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = schedule.studioText,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MutedBodyText
+                                )
+                            }
 
-                    Text(
-                        text = uiState.nextClassNoteText,
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp,
-                        color = MutedBodyText
-                    )
+                            if (schedule.instructorText.isNotBlank()) {
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = schedule.instructorText,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MutedBodyText
+                                )
+                            }
+
+                            if (index < uiState.scheduleCards.size - 1) {
+                                Spacer(modifier = Modifier.height(14.dp))
+                                HorizontalDivider(color = CardBorder, thickness = 1.dp)
+                                Spacer(modifier = Modifier.height(14.dp))
+                            }
+                        }
+                    }
 
                     Spacer(modifier = Modifier.height(16.dp))
 
@@ -518,7 +567,7 @@ fun StudentHomeContent(
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "October tuition · ₹2,400 due 10 Oct",
+                                text = uiState.feeSummaryText,
                                 fontSize = 12.sp,
                                 color = MutedBodyText
                             )
@@ -592,7 +641,7 @@ fun StudentHomeContent(
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "92% attendance · 12 of 13 classes attended",
+                                text = uiState.attendanceSummaryText,
                                 fontSize = 12.sp,
                                 color = MutedBodyText
                             )
@@ -644,21 +693,27 @@ fun StudentHomeContent(
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.clickable { onOpenSadhanaClick() }
+                    modifier = if (uiState.sadhanaHomeworkId != null) {
+                        Modifier.clickable { onOpenSadhanaClick() }
+                    } else {
+                        Modifier
+                    }
                 ) {
-                    Text(
-                        text = "Open",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = DeepPlum
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Canvas(modifier = Modifier.size(12.dp)) {
-                        val w = size.width
-                        val h = size.height
-                        val stroke = 1.5.dp.toPx()
-                        drawLine(color = DeepPlum, start = Offset(0f, h * 0.2f), end = Offset(w * 0.7f, h * 0.5f), strokeWidth = stroke, cap = StrokeCap.Round)
-                        drawLine(color = DeepPlum, start = Offset(w * 0.7f, h * 0.5f), end = Offset(0f, h * 0.8f), strokeWidth = stroke, cap = StrokeCap.Round)
+                    if (uiState.sadhanaHomeworkId != null) {
+                        Text(
+                            text = "Open",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = DeepPlum
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Canvas(modifier = Modifier.size(12.dp)) {
+                            val w = size.width
+                            val h = size.height
+                            val stroke = 1.5.dp.toPx()
+                            drawLine(color = DeepPlum, start = Offset(0f, h * 0.2f), end = Offset(w * 0.7f, h * 0.5f), strokeWidth = stroke, cap = StrokeCap.Round)
+                            drawLine(color = DeepPlum, start = Offset(w * 0.7f, h * 0.5f), end = Offset(0f, h * 0.8f), strokeWidth = stroke, cap = StrokeCap.Round)
+                        }
                     }
                 }
             }
@@ -762,7 +817,7 @@ fun StudentHomeContent(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Academy Announcement Card
+            // Upcoming Events Card
             Card(
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = CardBackground),
@@ -780,43 +835,53 @@ fun StudentHomeContent(
                             .padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
                         Text(
-                            text = "ACADEMY ANNOUNCEMENT",
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.8.sp,
-                            color = DeepPlum
+                            text = uiState.upcomingEventsHeading,
+                            style = TextStyle(
+                                fontSize = 10.sp,
+                                lineHeight = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp,
+                                color = DeepPlum,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                lineHeightStyle = LineHeightStyle(
+                                    alignment = LineHeightStyle.Alignment.Center,
+                                    trim = LineHeightStyle.Trim.Both
+                                )
+                            )
                         )
                     }
 
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text(
+                        text = uiState.upcomingEventsDescription,
+                        style = TextStyle(
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                            color = MutedBodyText,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false)
+                        )
+                    )
+
                     Spacer(modifier = Modifier.height(10.dp))
-
-                    Text(
-                        text = uiState.announcementTitle,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = DarkMaroonText
-                    )
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    Text(
-                        text = uiState.announcementBody,
-                        fontSize = 13.sp,
-                        lineHeight = 18.sp,
-                        color = MutedBodyText
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.clickable { onExploreEventsClick() }
                     ) {
                         Text(
-                            text = "Explore events",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = DeepPlum
+                            text = "Explore Events",
+                            style = TextStyle(
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = DeepPlum,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                lineHeightStyle = LineHeightStyle(
+                                    alignment = LineHeightStyle.Alignment.Center,
+                                    trim = LineHeightStyle.Trim.Both
+                                )
+                            )
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Canvas(modifier = Modifier.size(12.dp)) {

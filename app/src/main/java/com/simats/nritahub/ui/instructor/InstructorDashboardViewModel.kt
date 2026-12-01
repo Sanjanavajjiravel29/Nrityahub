@@ -2,6 +2,7 @@ package com.simats.nritahub.ui.instructor
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.simats.nritahub.data.repository.AdminRepository
 import com.simats.nritahub.data.repository.HomeworkRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -10,7 +11,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class InstructorDashboardViewModel(
-    private val homeworkRepository: HomeworkRepository = HomeworkRepository()
+    private val homeworkRepository: HomeworkRepository = HomeworkRepository(),
+    private val adminRepository: AdminRepository = AdminRepository()
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(InstructorDashboardUiState())
@@ -18,6 +20,47 @@ class InstructorDashboardViewModel(
 
     init {
         loadDashboardSubmissions()
+        loadInstructorBatches()
+    }
+
+    fun loadInstructorBatches() {
+        viewModelScope.launch {
+            val result = adminRepository.listBatches()
+            result.onSuccess { batches ->
+                val activeBatches = batches.filter {
+                    it.status.isNullOrBlank() || it.status.equals("Active", ignoreCase = true)
+                }
+                val totalStudents = activeBatches.sumOf { it.enrolledCount ?: 0 }
+                val mappedBatches = activeBatches.mapIndexed { idx, batch ->
+                    val count = batch.enrolledCount ?: 0
+                    val studentWord = if (count == 1) "student" else "students"
+                    val timeLabel = listOfNotNull(
+                        batch.startTime?.takeIf { it.isNotBlank() },
+                        batch.endTime?.takeIf { it.isNotBlank() }
+                    ).joinToString("–").ifBlank { batch.days ?: "Scheduled" }
+                    val detail = listOfNotNull(
+                        "$count $studentWord",
+                        batch.studio?.takeIf { it.isNotBlank() },
+                        batch.danceStyle?.takeIf { it.isNotBlank() }
+                    ).joinToString(" · ")
+                    InstructorBatchCardItem(
+                        id = batch.id,
+                        timeText = timeLabel,
+                        title = batch.batchName,
+                        detailText = detail,
+                        scheduleText = batch.schedule ?: "${batch.days ?: ""} · $timeLabel".trim(' ', '·'),
+                        isHighlighted = idx == activeBatches.lastIndex
+                    )
+                }
+                _uiState.update { current ->
+                    current.copy(
+                        classesTodayCount = activeBatches.size.toString(),
+                        totalStudentsCount = totalStudents.toString(),
+                        teachingBatches = mappedBatches
+                    )
+                }
+            }
+        }
     }
 
     fun loadDashboardSubmissions() {

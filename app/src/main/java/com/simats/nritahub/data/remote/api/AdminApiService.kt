@@ -33,6 +33,11 @@ interface AdminApiService {
         @Query("q") search: String? = null
     ): Response<UsersListResponse>
 
+    @GET("users/get_user.php")
+    suspend fun getUser(
+        @Query("id") userId: Int
+    ): Response<CreateUserResponse>
+
     @POST("users/create_user.php")
     suspend fun createUser(
         @Body request: CreateUserRequest

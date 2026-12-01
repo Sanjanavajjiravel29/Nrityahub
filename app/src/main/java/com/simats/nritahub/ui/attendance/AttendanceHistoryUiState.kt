@@ -16,7 +16,7 @@ sealed interface AttendanceHistoryNavigationEvent {
 data class AttendanceHistoryUiState(
     val headerNumber: String = "15",
     val title: String = "Showing up, together",
-    val attendancePercentage: String = "100%",
+    val attendancePercentage: String = "--",
     val attendanceSummary: String = "0 of 0 classes attended",
     val attendanceSubtext: String = "Enrolled Batch Attendance",
     val presentCount: Int = 0,

@@ -34,6 +34,8 @@ data class EnrolledStudentAdminItem(
 sealed interface ManageBatchesNavigationEvent {
     data object None : ManageBatchesNavigationEvent
     data object NavigateToOverview : ManageBatchesNavigationEvent
+    data object NavigateToFees : ManageBatchesNavigationEvent
+    data object NavigateToProfile : ManageBatchesNavigationEvent
     data object NavigateBack : ManageBatchesNavigationEvent
     data object SaveBatchSuccess : ManageBatchesNavigationEvent
     data object CreateProfileSuccess : ManageBatchesNavigationEvent

@@ -102,6 +102,40 @@ class AdminRepository(
     }
 
     /**
+     * Fetches details for a single user by ID (enforces instructor batch ownership on backend).
+     */
+    suspend fun getUser(userId: Int): Result<UserDto> {
+        return try {
+            val response = adminApiService.getUser(userId)
+            if (response.isSuccessful) {
+                val body = response.body()
+                if (body != null && body.success && body.user != null) {
+                    Result.success(body.user)
+                } else {
+                    Result.failure(Exception(body?.message ?: "Failed to load student details."))
+                }
+            } else {
+                val errorMsg = parseErrorMessage(response.errorBody()?.string())
+                    ?: when (response.code()) {
+                        401 -> "Session expired or invalid. Please log in again."
+                        403 -> "Access denied. You can only view details of students enrolled in your assigned batches."
+                        404 -> "Student not found."
+                        else -> "Failed to load student details (HTTP ${response.code()})."
+                    }
+                Result.failure(Exception(errorMsg))
+            }
+        } catch (e: UnknownHostException) {
+            Result.failure(Exception("Cannot connect to server. Please check your internet connection."))
+        } catch (e: SocketTimeoutException) {
+            Result.failure(Exception("Connection timed out. Server took too long to respond."))
+        } catch (e: IOException) {
+            Result.failure(Exception("Network error: ${e.localizedMessage ?: "Failed to communicate with academy server."}"))
+        } catch (e: Exception) {
+            Result.failure(Exception("An unexpected error occurred: ${e.localizedMessage ?: "Please try again."}"))
+        }
+    }
+
+    /**
      * Creates a new student or instructor user account (Admin only).
      */
     suspend fun createUser(request: CreateUserRequest): Result<UserDto> {

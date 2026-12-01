@@ -54,11 +54,12 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.simats.nritahub.ui.admin.AdminBottomNavigationBar
 import com.simats.nritahub.ui.admin.AdminTab
-import com.simats.nritahub.ui.admin.AdminTabIcon
 import com.simats.nritahub.ui.theme.CardBackground
 import com.simats.nritahub.ui.theme.CardBorder
 import com.simats.nritahub.ui.theme.CreamBackground
@@ -72,22 +73,26 @@ import com.simats.nritahub.ui.theme.SoftLavenderBadge
 @Composable
 fun ManageBatchesScreen(
     viewModel: ManageBatchesViewModel = remember { ManageBatchesViewModel() },
-    onNavigateToOverview: () -> Unit
+    onNavigateToOverview: () -> Unit,
+    onNavigateToFees: () -> Unit = {},
+    onNavigateToProfile: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
     LaunchedEffect(uiState.navigationEvent) {
         when (uiState.navigationEvent) {
-            ManageBatchesNavigationEvent.NavigateToOverview -> {
-                onNavigateToOverview()
-                viewModel.onNavigationHandled()
-            }
-            ManageBatchesNavigationEvent.NavigateBack -> {
-                onNavigateToOverview()
-                viewModel.onNavigationHandled()
-            }
+            ManageBatchesNavigationEvent.NavigateToOverview,
+            ManageBatchesNavigationEvent.NavigateBack,
             ManageBatchesNavigationEvent.SaveBatchSuccess -> {
                 onNavigateToOverview()
+                viewModel.onNavigationHandled()
+            }
+            ManageBatchesNavigationEvent.NavigateToFees -> {
+                onNavigateToFees()
+                viewModel.onNavigationHandled()
+            }
+            ManageBatchesNavigationEvent.NavigateToProfile -> {
+                onNavigateToProfile()
                 viewModel.onNavigationHandled()
             }
             ManageBatchesNavigationEvent.CreateProfileSuccess -> {
@@ -201,43 +206,10 @@ fun ManageBatchesContent(
     Scaffold(
         containerColor = CreamBackground,
         bottomBar = {
-            // Bottom 4-Tab Navigation Bar (Admin)
-            Card(
-                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-                colors = CardDefaults.cardColors(containerColor = CardBackground),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                border = BorderStroke(1.dp, CardBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 10.dp, horizontal = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceAround,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    AdminTab.entries.forEach { tab ->
-                        val isSelected = uiState.selectedTab == tab
-                        val contentColor = if (isSelected) DeepPlum else MutedBodyText
-
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable { onTabSelect(tab) }
-                        ) {
-                            AdminTabIcon(tab = tab, color = contentColor)
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = tab.name.lowercase().replaceFirstChar { it.uppercase() },
-                                fontSize = 11.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = contentColor
-                            )
-                        }
-                    }
-                }
-            }
+            AdminBottomNavigationBar(
+                selectedTab = uiState.selectedTab,
+                onTabSelect = onTabSelect
+            )
         }
     ) { innerPadding ->
         Column(
@@ -357,9 +329,9 @@ fun ManageBatchesContent(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Enrolled Students Roster",
+                                text = "Enrolled Students Roster (${uiState.studentsList.size})",
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = DarkMaroonText
@@ -371,6 +343,7 @@ fun ManageBatchesContent(
                                 color = MutedBodyText
                             )
                         }
+                        Spacer(modifier = Modifier.width(8.dp))
                         IconButton(onClick = onRefreshUsers) {
                             Text(text = "↻", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = DeepPlum)
                         }
@@ -557,7 +530,10 @@ fun ManageBatchesContent(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.weight(1f)
+                                        ) {
                                             Box(
                                                 modifier = Modifier
                                                     .size(38.dp)
@@ -573,7 +549,7 @@ fun ManageBatchesContent(
                                                 )
                                             }
                                             Spacer(modifier = Modifier.width(12.dp))
-                                            Column {
+                                            Column(modifier = Modifier.weight(1f)) {
                                                 Text(
                                                     text = student.name,
                                                     fontSize = 14.sp,
@@ -589,14 +565,18 @@ fun ManageBatchesContent(
                                             }
                                         }
 
+                                        Spacer(modifier = Modifier.width(8.dp))
+
                                         Box(
                                             modifier = Modifier
                                                 .background(if (isExpanded) SoftLavenderBadge else Color(0xFFE8F5E9), shape = RoundedCornerShape(10.dp))
-                                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                                                .padding(horizontal = 8.dp, vertical = 4.dp)
                                         ) {
                                             Text(
                                                 text = if (isExpanded) "Hide Credentials" else "View Credentials",
                                                 fontSize = 10.sp,
+                                                maxLines = 1,
+                                                softWrap = false,
                                                 fontWeight = FontWeight.Bold,
                                                 color = if (isExpanded) DeepPlum else Color(0xFF2E7D32)
                                             )
@@ -686,9 +666,9 @@ fun ManageBatchesContent(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Academy Staff & Instructors",
+                                text = "Academy Staff & Instructors (${uiState.staffList.size})",
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = DarkMaroonText
@@ -700,6 +680,7 @@ fun ManageBatchesContent(
                                 color = MutedBodyText
                             )
                         }
+                        Spacer(modifier = Modifier.width(8.dp))
                         IconButton(onClick = onRefreshUsers) {
                             Text(text = "↻", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = DeepPlum)
                         }
@@ -928,17 +909,22 @@ fun ManageBatchesContent(
                                             text = staff.name,
                                             fontSize = 15.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = DarkMaroonText
+                                            color = DarkMaroonText,
+                                            modifier = Modifier.weight(1f)
                                         )
+
+                                        Spacer(modifier = Modifier.width(8.dp))
 
                                         Box(
                                             modifier = Modifier
                                                 .background(SoftLavenderBadge, shape = RoundedCornerShape(10.dp))
-                                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                                                .padding(horizontal = 8.dp, vertical = 4.dp)
                                         ) {
                                             Text(
                                                 text = if (isExpanded) "Hide Credentials" else "${staff.monthlySalary} · Credentials",
                                                 fontSize = 11.sp,
+                                                maxLines = 1,
+                                                softWrap = false,
                                                 fontWeight = FontWeight.Bold,
                                                 color = DeepPlum
                                             )
@@ -1108,8 +1094,10 @@ fun ManageBatchesContent(
                                     text = uiState.selectedBatchName,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = DarkMaroonText
+                                    color = DarkMaroonText,
+                                    modifier = Modifier.weight(1f)
                                 )
+                                Spacer(modifier = Modifier.width(8.dp))
 
                                 Canvas(modifier = Modifier.size(12.dp)) {
                                     val w = size.width
@@ -1773,7 +1761,7 @@ fun ManageBatchesContent(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Batch Enrolled Students",
                                     fontSize = 16.sp,
@@ -1787,6 +1775,8 @@ fun ManageBatchesContent(
                                     color = MutedBodyText
                                 )
                             }
+
+                            Spacer(modifier = Modifier.width(8.dp))
 
                             OutlinedButton(
                                 onClick = onOpenAssignStudentDialog,

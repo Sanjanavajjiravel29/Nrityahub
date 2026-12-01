@@ -9,11 +9,21 @@ import com.simats.nritahub.data.remote.dto.UpdateBatchRequest
 import com.simats.nritahub.data.remote.dto.UserDto
 import com.simats.nritahub.data.repository.AdminRepository
 import com.simats.nritahub.ui.admin.AdminTab
+import com.simats.nritahub.ui.admin.formatRupeeDisplay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+internal fun resolveManageBatchesTabEvent(tab: AdminTab): ManageBatchesNavigationEvent {
+    return when (tab) {
+        AdminTab.OVERVIEW -> ManageBatchesNavigationEvent.NavigateToOverview
+        AdminTab.FEES -> ManageBatchesNavigationEvent.NavigateToFees
+        AdminTab.PROFILE -> ManageBatchesNavigationEvent.NavigateToProfile
+        AdminTab.BATCHES -> ManageBatchesNavigationEvent.None
+    }
+}
 
 class ManageBatchesViewModel(
     private val adminRepository: AdminRepository = AdminRepository()
@@ -95,7 +105,7 @@ class ManageBatchesViewModel(
                             selectedDays = selectedBatch.daysList ?: current.selectedDays,
                             startTime = selectedBatch.startTime ?: current.startTime,
                             endTime = selectedBatch.endTime ?: current.endTime,
-                            monthlyTuition = selectedBatch.monthlyTuition ?: current.monthlyTuition,
+                            monthlyTuition = formatRupeeDisplay(selectedBatch.monthlyTuition, null).ifBlank { current.monthlyTuition },
                             statusBadge = selectedBatch.status ?: "Active",
                             enrollmentBadge = selectedBatch.enrollmentBadge ?: "${selectedBatch.enrolledCount ?: 0} enrolled · ${selectedBatch.spacesLeft ?: 0} spaces"
                         )
@@ -140,7 +150,7 @@ class ManageBatchesViewModel(
                     selectedDays = matchedBatch.daysList ?: current.selectedDays,
                     startTime = matchedBatch.startTime ?: current.startTime,
                     endTime = matchedBatch.endTime ?: current.endTime,
-                    monthlyTuition = matchedBatch.monthlyTuition ?: current.monthlyTuition,
+                    monthlyTuition = formatRupeeDisplay(matchedBatch.monthlyTuition, null).ifBlank { current.monthlyTuition },
                     statusBadge = matchedBatch.status ?: "Active",
                     enrollmentBadge = matchedBatch.enrollmentBadge ?: "${matchedBatch.enrolledCount ?: 0} enrolled · ${matchedBatch.spacesLeft ?: 0} spaces"
                 )
@@ -775,10 +785,9 @@ class ManageBatchesViewModel(
     }
 
     fun onTabSelected(tab: AdminTab) {
-        if (tab == AdminTab.OVERVIEW) {
-            _uiState.update { it.copy(navigationEvent = ManageBatchesNavigationEvent.NavigateToOverview) }
-        } else {
-            _uiState.update { it.copy(selectedTab = tab) }
+        val navEvent = resolveManageBatchesTabEvent(tab)
+        if (navEvent != ManageBatchesNavigationEvent.None) {
+            _uiState.update { it.copy(navigationEvent = navEvent) }
         }
     }
 
@@ -820,7 +829,7 @@ class ManageBatchesViewModel(
             name = fullName,
             role = staffRole ?: if (role.equals("admin", ignoreCase = true)) "Administrator" else "Instructor",
             assignedBatches = batchName ?: "All Academy Batches",
-            monthlySalary = monthlySalary ?: "₹0 / mo",
+            monthlySalary = formatRupeeDisplay(monthlySalary, 0),
             status = if (status.equals("active", ignoreCase = true)) "Active" else status?.replaceFirstChar { it.uppercase() } ?: "Active",
             username = username ?: email,
             passwordMasked = "••••••••",

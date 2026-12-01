@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
@@ -37,42 +40,52 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.simats.nritahub.ui.instructor.InstructorBottomNavigationBar
 import com.simats.nritahub.ui.instructor.InstructorTab
-import com.simats.nritahub.ui.instructor.InstructorTabIcon
 import com.simats.nritahub.ui.theme.CardBackground
 import com.simats.nritahub.ui.theme.CardBorder
 import com.simats.nritahub.ui.theme.CreamBackground
 import com.simats.nritahub.ui.theme.DarkMaroonText
 import com.simats.nritahub.ui.theme.DeepPlum
-import com.simats.nritahub.ui.theme.MediumMaroonText
 import com.simats.nritahub.ui.theme.MutedBodyText
 import com.simats.nritahub.ui.theme.NritahubTheme
 import com.simats.nritahub.ui.theme.SoftLavenderBadge
 
 @Composable
 fun BatchStudentRosterScreen(
-    viewModel: BatchStudentRosterViewModel = remember { BatchStudentRosterViewModel() },
+    initialBatchId: Int? = null,
+    viewModel: BatchStudentRosterViewModel = remember { BatchStudentRosterViewModel(initialBatchId = initialBatchId) },
     onNavigateToToday: () -> Unit,
+    onNavigateToReviews: () -> Unit = {},
+    onNavigateToProfile: () -> Unit = {},
+    onNavigateToStudentDetail: (studentId: Int, batchId: Int?) -> Unit = { _, _ -> },
     onNavigateToAttendance: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
+    LaunchedEffect(initialBatchId) {
+        viewModel.setInitialBatchIfNeeded(initialBatchId)
+    }
+
     LaunchedEffect(uiState.navigationEvent) {
-        when (uiState.navigationEvent) {
-            BatchStudentRosterNavigationEvent.NavigateToToday -> {
+        when (val event = uiState.navigationEvent) {
+            BatchStudentRosterNavigationEvent.NavigateToToday,
+            BatchStudentRosterNavigationEvent.NavigateBack -> {
                 onNavigateToToday()
                 viewModel.onNavigationHandled()
             }
-            BatchStudentRosterNavigationEvent.NavigateBack -> {
-                onNavigateToToday()
+            BatchStudentRosterNavigationEvent.NavigateToReviews -> {
+                onNavigateToReviews()
+                viewModel.onNavigationHandled()
+            }
+            BatchStudentRosterNavigationEvent.NavigateToProfile -> {
+                onNavigateToProfile()
                 viewModel.onNavigationHandled()
             }
             BatchStudentRosterNavigationEvent.OpenBatchAttendanceClicked -> {
@@ -80,6 +93,8 @@ fun BatchStudentRosterScreen(
                 viewModel.onNavigationHandled()
             }
             is BatchStudentRosterNavigationEvent.StudentClicked -> {
+                val selectedBatchNumericId = uiState.selectedBatchId.toIntOrNull()
+                onNavigateToStudentDetail(event.studentId, selectedBatchNumericId)
                 viewModel.onNavigationHandled()
             }
             BatchStudentRosterNavigationEvent.None -> {}
@@ -91,60 +106,30 @@ fun BatchStudentRosterScreen(
         onBatchSelect = viewModel::onBatchSelected,
         onStudentClick = viewModel::onStudentClicked,
         onOpenBatchAttendanceClick = viewModel::onOpenBatchAttendanceClicked,
+        onRetryClick = viewModel::fetchInstructorBatches,
         onTabSelect = viewModel::onTabSelected,
         onBackClick = viewModel::onBackClicked
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BatchStudentRosterContent(
     uiState: BatchStudentRosterUiState,
     onBatchSelect: (String) -> Unit = {},
     onStudentClick: (StudentRosterItem) -> Unit = {},
     onOpenBatchAttendanceClick: () -> Unit = {},
+    onRetryClick: () -> Unit = {},
     onTabSelect: (InstructorTab) -> Unit = {},
     onBackClick: () -> Unit = {}
 ) {
     Scaffold(
         containerColor = CreamBackground,
         bottomBar = {
-            // Bottom 4-Tab Navigation Bar (Instructor)
-            Card(
-                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-                colors = CardDefaults.cardColors(containerColor = CardBackground),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                border = BorderStroke(1.dp, CardBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 10.dp, horizontal = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceAround,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    InstructorTab.entries.forEach { tab ->
-                        val isSelected = uiState.selectedTab == tab
-                        val contentColor = if (isSelected) DeepPlum else MutedBodyText
-
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable { onTabSelect(tab) }
-                        ) {
-                            InstructorTabIcon(tab = tab, color = contentColor)
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = tab.name.lowercase().replaceFirstChar { it.uppercase() },
-                                fontSize = 11.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = contentColor
-                            )
-                        }
-                    }
-                }
-            }
+            InstructorBottomNavigationBar(
+                selectedTab = uiState.selectedTab,
+                onTabSelect = onTabSelect
+            )
         }
     ) { innerPadding ->
         Column(
@@ -158,7 +143,7 @@ fun BatchStudentRosterContent(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.Start
             ) {
                 IconButton(
                     onClick = onBackClick,
@@ -191,16 +176,6 @@ fun BatchStudentRosterContent(
                         )
                     }
                 }
-
-                // Three dots trailing icon
-                Canvas(modifier = Modifier.size(16.dp)) {
-                    val r = 1.8.dp.toPx()
-                    val centerY = size.height / 2
-                    val w = size.width
-                    drawCircle(color = MediumMaroonText, radius = r, center = Offset(w * 0.2f, centerY))
-                    drawCircle(color = MediumMaroonText, radius = r, center = Offset(w * 0.5f, centerY))
-                    drawCircle(color = MediumMaroonText, radius = r, center = Offset(w * 0.8f, centerY))
-                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -215,7 +190,53 @@ fun BatchStudentRosterContent(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // 2 Batches Selection Cards
+            if (uiState.isLoading) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 20.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = DeepPlum, strokeWidth = 2.dp)
+                }
+            }
+
+            if (uiState.errorMessage != null) {
+                Card(
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE)),
+                    border = BorderStroke(1.dp, Color(0xFFFFCDD2)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = uiState.errorMessage,
+                            color = Color(0xFFC62828),
+                            fontSize = 12.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = "Retry",
+                            color = Color(0xFFC62828),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            modifier = Modifier
+                                .clickable { onRetryClick() }
+                                .padding(start = 8.dp)
+                        )
+                    }
+                }
+            }
+
+            // Batches Selection Cards
             Text(
                 text = "Select batch",
                 fontSize = 13.sp,
@@ -225,88 +246,109 @@ fun BatchStudentRosterContent(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                uiState.batches.forEach { batch ->
-                    val isSelected = uiState.selectedBatchId == batch.id
-                    val cardBg = if (isSelected) SoftLavenderBadge else CardBackground
-                    val cardBorder = if (isSelected) BorderStroke(1.5.dp, DeepPlum) else BorderStroke(1.dp, CardBorder)
+            if (uiState.batches.isEmpty() && !uiState.isLoading) {
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = CardBackground),
+                    border = BorderStroke(1.dp, CardBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "No teaching batches assigned.",
+                        fontSize = 13.sp,
+                        color = MutedBodyText,
+                        modifier = Modifier.padding(16.dp)
+                    )
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    uiState.batches.forEach { batch ->
+                        val isSelected = uiState.selectedBatchId == batch.id
+                        val cardBg = if (isSelected) SoftLavenderBadge else CardBackground
+                        val cardBorder = if (isSelected) BorderStroke(1.5.dp, DeepPlum) else BorderStroke(1.dp, CardBorder)
 
-                    Card(
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = cardBg),
-                        border = cardBorder,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onBatchSelect(batch.id) }
-                    ) {
-                        Column(
+                        Card(
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = cardBg),
+                            border = cardBorder,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp)
+                                .clickable { onBatchSelect(batch.id) }
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp)
                             ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = batch.title,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = DarkMaroonText,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
+
+                                    if (isSelected) {
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .background(DeepPlum, shape = RoundedCornerShape(10.dp))
+                                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                                        ) {
+                                            Text(
+                                                text = "Active",
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(4.dp))
+
                                 Text(
-                                    text = batch.title,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = DarkMaroonText
+                                    text = batch.schedule,
+                                    fontSize = 12.sp,
+                                    color = MutedBodyText
                                 )
 
-                                if (isSelected) {
+                                Spacer(modifier = Modifier.height(10.dp))
+
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
                                     Box(
                                         modifier = Modifier
-                                            .background(DeepPlum, shape = RoundedCornerShape(10.dp))
+                                            .background(CardBackground, shape = RoundedCornerShape(10.dp))
                                             .padding(horizontal = 8.dp, vertical = 3.dp)
                                     ) {
                                         Text(
-                                            text = "Active",
-                                            fontSize = 10.sp,
+                                            text = batch.studentCountBadge,
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = Color.White
+                                            color = DeepPlum
                                         )
                                     }
-                                }
-                            }
 
-                            Spacer(modifier = Modifier.height(4.dp))
-
-                            Text(
-                                text = batch.schedule,
-                                fontSize = 12.sp,
-                                color = MutedBodyText
-                            )
-
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Box(
-                                    modifier = Modifier
-                                        .background(CardBackground, shape = RoundedCornerShape(10.dp))
-                                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                                ) {
-                                    Text(
-                                        text = batch.studentCountBadge,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = DeepPlum
-                                    )
-                                }
-
-                                Box(
-                                    modifier = Modifier
-                                        .background(CardBackground, shape = RoundedCornerShape(10.dp))
-                                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                                ) {
-                                    Text(
-                                        text = batch.studioBadge,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = DeepPlum
-                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .background(CardBackground, shape = RoundedCornerShape(10.dp))
+                                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                                    ) {
+                                        Text(
+                                            text = batch.studioBadge,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = DeepPlum
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -317,16 +359,17 @@ fun BatchStudentRosterContent(
             Spacer(modifier = Modifier.height(18.dp))
 
             // Active Batch Students Section Header
-            val activeBatch = uiState.batches.find { it.id == uiState.selectedBatchId } ?: uiState.batches.first()
-            val currentStudents = if (uiState.batchStudents.isNotEmpty()) uiState.batchStudents else (if (uiState.selectedBatchId == "f2") uiState.batch1Students else uiState.batch2Students)
+            val activeBatch = uiState.batches.find { it.id == uiState.selectedBatchId } ?: uiState.batches.firstOrNull()
+            val currentStudents = uiState.batchStudents
 
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                itemVerticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "${activeBatch.title} Students",
+                    text = if (activeBatch != null) "${activeBatch.title} Students" else "Batch Students",
                     fontFamily = FontFamily.Serif,
                     fontSize = 18.sp,
                     color = DarkMaroonText
@@ -350,67 +393,92 @@ fun BatchStudentRosterContent(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    currentStudents.forEachIndexed { index, student ->
-                        Row(
+                    if (uiState.isLoadingStudents) {
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { onStudentClick(student) }
-                                .padding(16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                                .padding(20.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(CircleShape)
-                                        .background(SoftLavenderBadge),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = student.initials,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = DeepPlum
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.width(12.dp))
-
-                                Column {
-                                    Text(
-                                        text = student.name,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = DarkMaroonText
-                                    )
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(
-                                        text = student.levelAndAttendance,
-                                        fontSize = 12.sp,
-                                        color = MutedBodyText
-                                    )
-                                }
-                            }
-
-                            Canvas(modifier = Modifier.size(12.dp)) {
-                                val w = size.width
-                                val h = size.height
-                                val stroke = 1.5.dp.toPx()
-                                drawLine(color = DeepPlum, start = Offset(0f, 0f), end = Offset(w, h / 2), strokeWidth = stroke, cap = StrokeCap.Round)
-                                drawLine(color = DeepPlum, start = Offset(w, h / 2), end = Offset(0f, h), strokeWidth = stroke, cap = StrokeCap.Round)
-                            }
+                            CircularProgressIndicator(color = DeepPlum, strokeWidth = 2.dp)
                         }
+                    } else if (currentStudents.isEmpty()) {
+                        Text(
+                            text = "No active students enrolled in this batch.",
+                            fontSize = 13.sp,
+                            color = MutedBodyText,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    } else {
+                        currentStudents.forEachIndexed { index, student ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onStudentClick(student) }
+                                    .padding(16.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(CircleShape)
+                                            .background(SoftLavenderBadge),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = student.initials,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = DeepPlum
+                                        )
+                                    }
 
-                        if (index < currentStudents.size - 1) {
-                            HorizontalDivider(
-                                color = CardBorder,
-                                thickness = 1.dp,
-                                modifier = Modifier.padding(horizontal = 16.dp)
-                            )
+                                    Spacer(modifier = Modifier.width(12.dp))
+
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = student.name,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = DarkMaroonText
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = student.levelAndAttendance,
+                                            fontSize = 12.sp,
+                                            color = MutedBodyText
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.width(8.dp))
+
+                                IconButton(
+                                    onClick = { onStudentClick(student) },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Canvas(modifier = Modifier.size(12.dp)) {
+                                        val w = size.width
+                                        val h = size.height
+                                        val stroke = 1.5.dp.toPx()
+                                        drawLine(color = DeepPlum, start = Offset(0f, 0f), end = Offset(w, h / 2), strokeWidth = stroke, cap = StrokeCap.Round)
+                                        drawLine(color = DeepPlum, start = Offset(w, h / 2), end = Offset(0f, h), strokeWidth = stroke, cap = StrokeCap.Round)
+                                    }
+                                }
+                            }
+
+                            if (index < currentStudents.size - 1) {
+                                HorizontalDivider(
+                                    color = CardBorder,
+                                    thickness = 1.dp,
+                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                )
+                            }
                         }
                     }
                 }

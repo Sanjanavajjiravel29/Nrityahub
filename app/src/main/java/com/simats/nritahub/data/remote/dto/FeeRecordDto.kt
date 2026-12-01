@@ -33,6 +33,9 @@ data class FeeRecordDto(
     @SerializedName("amount")
     val amount: String,
 
+    @SerializedName("amount_numeric")
+    val amountNumeric: Int? = null,
+
     @SerializedName("due_date")
     val dueDate: String? = null,
 
@@ -42,7 +45,48 @@ data class FeeRecordDto(
     @SerializedName("is_paid")
     val isPaid: Boolean = false,
 
+    @SerializedName("billing_period")
+    val billingPeriod: String? = null,
+
+    @SerializedName("period_label")
+    val periodLabel: String? = null,
+
+    @SerializedName("base_amount")
+    val baseAmount: Int? = null,
+
+    @SerializedName("allowance_amount")
+    val allowanceAmount: Int? = null,
+
+    @SerializedName("deduction_amount")
+    val deductionAmount: Int? = null,
+
+    @SerializedName("discount_amount")
+    val discountAmount: Int? = null,
+
+    @SerializedName("net_salary")
+    val netSalary: Int? = null,
+
+    @SerializedName("basic_salary_display")
+    val basicSalaryDisplay: String? = null,
+
+    @SerializedName("allowance_display")
+    val allowanceDisplay: String? = null,
+
+    @SerializedName("deduction_display")
+    val deductionDisplay: String? = null,
+
+    @SerializedName("net_salary_display")
+    val netSalaryDisplay: String? = null,
+
+    @SerializedName("paid_amount")
+    val paidAmount: Int? = null,
+
+    @SerializedName("outstanding_amount")
+    val outstandingAmount: Int? = null,
+
+    @SerializedName("payment_date")
+    val paymentDate: String? = null,
+
     @SerializedName("created_at")
     val createdAt: String? = null
 )
-

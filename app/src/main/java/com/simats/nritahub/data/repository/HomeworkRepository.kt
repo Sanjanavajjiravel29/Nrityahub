@@ -8,6 +8,8 @@ import com.simats.nritahub.data.remote.dto.CreateHomeworkRequest
 import com.simats.nritahub.data.remote.dto.CreateHomeworkResponse
 import com.simats.nritahub.data.remote.dto.GenericApiResponse
 import com.simats.nritahub.data.remote.dto.HomeworkListResponse
+import com.simats.nritahub.data.remote.dto.RetryAiAnalysisRequest
+import com.simats.nritahub.data.remote.dto.RetryAiAnalysisResponse
 import com.simats.nritahub.data.remote.dto.ReviewSubmissionRequest
 import com.simats.nritahub.data.remote.dto.ReviewSubmissionResponse
 import com.simats.nritahub.data.remote.dto.SubmissionDetailsResponse
@@ -308,6 +310,32 @@ class HomeworkRepository(
                         403 -> "Access denied. You can only submit for your own account and enrolled batch."
                         else -> "Failed to submit homework (HTTP ${response.code()})."
                     }
+                Result.failure(Exception(errorMsg))
+            }
+        } catch (e: UnknownHostException) {
+            Result.failure(Exception("Cannot connect to server. Please check your internet connection."))
+        } catch (e: SocketTimeoutException) {
+            Result.failure(Exception("Connection timed out. Server took too long to respond."))
+        } catch (e: IOException) {
+            Result.failure(Exception("Network error: ${e.localizedMessage ?: "Failed to communicate with server."}"))
+        } catch (e: Exception) {
+            Result.failure(Exception("An unexpected error occurred: ${e.localizedMessage ?: "Please try again."}"))
+        }
+    }
+
+    suspend fun retryAiAnalysis(submissionId: Int): Result<RetryAiAnalysisResponse> {
+        return try {
+            val response = homeworkApiService.retryAiAnalysis(RetryAiAnalysisRequest(submissionId))
+            if (response.isSuccessful) {
+                val body = response.body()
+                if (body != null && body.success) {
+                    Result.success(body)
+                } else {
+                    Result.failure(Exception(body?.message ?: "Failed to retry AI movement analysis."))
+                }
+            } else {
+                val errorMsg = parseErrorMessage(response.errorBody()?.string())
+                    ?: "Failed to retry AI movement analysis (HTTP ${response.code()})."
                 Result.failure(Exception(errorMsg))
             }
         } catch (e: UnknownHostException) {

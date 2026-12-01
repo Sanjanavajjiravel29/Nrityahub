@@ -11,15 +11,43 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+internal fun resolveStudentNavigationEvent(
+    student: StudentRosterItem,
+    activeBatchName: String?
+): BatchStudentRosterNavigationEvent? {
+    val studentId = student.numericId ?: return null
+    if (studentId <= 0) return null
+    return BatchStudentRosterNavigationEvent.StudentClicked(
+        studentId = studentId,
+        studentName = student.name,
+        batchName = activeBatchName
+    )
+}
+
 class BatchStudentRosterViewModel(
-    private val adminRepository: AdminRepository = AdminRepository()
+    private val adminRepository: AdminRepository = AdminRepository(),
+    initialBatchId: Int? = null
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(BatchStudentRosterUiState())
+    private val _uiState = MutableStateFlow(
+        BatchStudentRosterUiState(selectedBatchId = initialBatchId?.toString() ?: "")
+    )
     val uiState: StateFlow<BatchStudentRosterUiState> = _uiState.asStateFlow()
+
+    private var preferredBatchId: Int? = initialBatchId
 
     init {
         fetchInstructorBatches()
+    }
+
+    fun setInitialBatchIfNeeded(batchId: Int?) {
+        if (batchId == null || batchId == preferredBatchId) return
+        preferredBatchId = batchId
+        val targetId = batchId.toString()
+        val hasBatch = _uiState.value.batches.any { it.id == targetId }
+        if (hasBatch && _uiState.value.selectedBatchId != targetId) {
+            onBatchSelected(targetId)
+        }
     }
 
     fun fetchInstructorBatches() {
@@ -28,23 +56,25 @@ class BatchStudentRosterViewModel(
             val result = adminRepository.listBatches()
             result.onSuccess { batches ->
                 val batchInfos = batches.map { b ->
+                    val count = b.enrolledCount ?: 0
+                    val countWord = if (count == 1) "student" else "students"
                     BatchInfo(
                         id = b.id.toString(),
                         title = b.batchName,
-                        schedule = b.schedule ?: "${b.days} · ${b.startTime}",
-                        studentCountBadge = "${b.enrolledCount ?: 0} students",
+                        schedule = b.schedule ?: "${b.days ?: ""} · ${b.startTime ?: ""}".trim(' ', '·'),
+                        studentCountBadge = "$count $countWord",
                         studioBadge = b.studio ?: "Studio 1",
                         numericId = b.id
                     )
                 }
 
-                val currentSelectedId = _uiState.value.selectedBatchId
-                val selectedBatch = batchInfos.find { it.id == currentSelectedId } ?: batchInfos.firstOrNull()
+                val desiredId = preferredBatchId?.toString() ?: _uiState.value.selectedBatchId
+                val selectedBatch = batchInfos.find { it.id == desiredId } ?: batchInfos.firstOrNull()
 
                 _uiState.update { current ->
                     current.copy(
-                        batches = if (batchInfos.isNotEmpty()) batchInfos else current.batches,
-                        selectedBatchId = selectedBatch?.id ?: current.selectedBatchId,
+                        batches = batchInfos,
+                        selectedBatchId = selectedBatch?.id ?: "",
                         isLoading = false
                     )
                 }
@@ -63,12 +93,32 @@ class BatchStudentRosterViewModel(
 
     fun fetchBatchStudents(batchId: Int) {
         viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingStudents = true) }
             val result = adminRepository.getBatch(batchId)
             result.onSuccess { details ->
-                val students = details.students.map { it.toStudentRosterItem() }
+                val students = details.students
+                    .map { it.toStudentRosterItem() }
+                    .sortedBy { it.name.lowercase() }
+                val countWord = if (students.size == 1) "student" else "students"
+                _uiState.update { current ->
+                    val updatedBatches = current.batches.map { b ->
+                        if (b.numericId == batchId) {
+                            b.copy(studentCountBadge = "${students.size} $countWord")
+                        } else {
+                            b
+                        }
+                    }
+                    current.copy(
+                        isLoadingStudents = false,
+                        batches = updatedBatches,
+                        batchStudents = students
+                    )
+                }
+            }.onFailure { error ->
                 _uiState.update {
                     it.copy(
-                        batchStudents = students
+                        isLoadingStudents = false,
+                        errorMessage = error.localizedMessage ?: "Failed to load batch students."
                     )
                 }
             }
@@ -76,7 +126,8 @@ class BatchStudentRosterViewModel(
     }
 
     fun onBatchSelected(batchId: String) {
-        _uiState.update { it.copy(selectedBatchId = batchId) }
+        preferredBatchId = batchId.toIntOrNull()
+        _uiState.update { it.copy(selectedBatchId = batchId, batchStudents = emptyList(), errorMessage = null) }
         val numId = batchId.toIntOrNull()
         if (numId != null) {
             fetchBatchStudents(numId)
@@ -84,7 +135,13 @@ class BatchStudentRosterViewModel(
     }
 
     fun onStudentClicked(student: StudentRosterItem) {
-        _uiState.update { it.copy(navigationEvent = BatchStudentRosterNavigationEvent.StudentClicked(student)) }
+        val activeBatchName = _uiState.value.batches.find { it.id == _uiState.value.selectedBatchId }?.title
+        val event = resolveStudentNavigationEvent(student, activeBatchName)
+        if (event != null) {
+            _uiState.update { it.copy(navigationEvent = event) }
+        } else {
+            _uiState.update { it.copy(errorMessage = "Student ID is missing for ${student.name}.") }
+        }
     }
 
     fun onOpenBatchAttendanceClicked() {
@@ -92,10 +149,14 @@ class BatchStudentRosterViewModel(
     }
 
     fun onTabSelected(tab: InstructorTab) {
-        if (tab == InstructorTab.TODAY) {
-            _uiState.update { it.copy(navigationEvent = BatchStudentRosterNavigationEvent.NavigateToToday) }
-        } else {
-            _uiState.update { it.copy(selectedTab = tab) }
+        val navEvent = when (tab) {
+            InstructorTab.TODAY -> BatchStudentRosterNavigationEvent.NavigateToToday
+            InstructorTab.REVIEWS -> BatchStudentRosterNavigationEvent.NavigateToReviews
+            InstructorTab.PROFILE -> BatchStudentRosterNavigationEvent.NavigateToProfile
+            InstructorTab.BATCHES -> BatchStudentRosterNavigationEvent.None
+        }
+        if (navEvent != BatchStudentRosterNavigationEvent.None) {
+            _uiState.update { it.copy(navigationEvent = navEvent) }
         }
     }
 

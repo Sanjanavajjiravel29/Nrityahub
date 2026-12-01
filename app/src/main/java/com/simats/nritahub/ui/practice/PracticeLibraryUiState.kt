@@ -1,59 +1,73 @@
 package com.simats.nritahub.ui.practice
 
+import com.simats.nritahub.data.remote.dto.HomeworkItemDto
 import com.simats.nritahub.ui.home.HomeTab
+import com.simats.nritahub.ui.submit.filterStudentPracticeAssignments
 
-data class PracticeScheduleItem(
+/**
+ * Assigned learning item shared between Your Daily Sadhana and the Practice section.
+ */
+data class DailySadhanaItem(
+    val homeworkId: Int,
     val title: String,
-    val detail: String
+    val topicOrStyle: String,
+    val description: String,
+    val metaLine: String,
+    val submissionStatus: String? = null,
+    val isSubmitted: Boolean = false,
+    val hasReferenceVideo: Boolean = false
 )
 
-data class ReferenceMaterialItem(
-    val title: String,
-    val typeLabel: String,
-    val isVideo: Boolean
-)
+internal fun mapHomeworkToDailySadhanaItem(item: HomeworkItemDto): DailySadhanaItem {
+    val topic = item.topic?.trim()?.takeIf { it.isNotEmpty() }
+        ?: item.danceStyle?.trim()?.takeIf { it.isNotEmpty() }
+        ?: "Practice"
 
-data class EvaluationCheckItem(
-    val criteriaName: String,
-    val isChecked: Boolean = false
-)
+    val metaParts = buildList {
+        item.instructorName?.trim()?.takeIf { it.isNotEmpty() }?.let { add("Assigned by $it") }
+        item.batchName?.trim()?.takeIf { it.isNotEmpty() }?.let { add(it) }
+        item.dueDate?.trim()?.takeIf { it.isNotEmpty() }?.let { add("Due $it") }
+    }
+
+    val status = if (item.isSubmitted == true) {
+        item.mySubmission?.status?.trim()?.takeIf { it.isNotEmpty() } ?: "Submitted"
+    } else {
+        null
+    }
+
+    val hasRef = !item.referenceVideoFullUrl.isNullOrBlank() ||
+        !item.referenceMediaFullUrl.isNullOrBlank() ||
+        item.reference != null
+
+    return DailySadhanaItem(
+        homeworkId = item.id,
+        title = item.title,
+        topicOrStyle = topic,
+        description = item.description?.trim().orEmpty(),
+        metaLine = metaParts.joinToString(" · "),
+        submissionStatus = status,
+        isSubmitted = item.isSubmitted == true,
+        hasReferenceVideo = hasRef
+    )
+}
+
+internal fun mapHomeworkListToDailySadhana(assignments: List<HomeworkItemDto>): List<DailySadhanaItem> {
+    return filterStudentPracticeAssignments(assignments).map(::mapHomeworkToDailySadhanaItem)
+}
 
 sealed interface PracticeLibraryNavigationEvent {
     data object None : PracticeLibraryNavigationEvent
     data object NavigateToHome : PracticeLibraryNavigationEvent
-    data object OpenReference : PracticeLibraryNavigationEvent
-    data object UploadHomeworkVideo : PracticeLibraryNavigationEvent
+    data class OpenAssignment(val homeworkId: Int) : PracticeLibraryNavigationEvent
 }
 
 data class PracticeLibraryUiState(
     val headerNumber: String = "10",
-    val title: String = "Practice, at your pace",
-    val scheduleItems: List<PracticeScheduleItem> = listOf(
-        PracticeScheduleItem("Thattadavu", "Steps 1 – 5"),
-        PracticeScheduleItem("Mooshika Vahana Sloka", "Recitation & mudra practice"),
-        PracticeScheduleItem("Dhyana Sloka", "Read & memorize meaning")
-    ),
-    val instructorName: String = "Meera Iyer",
-    val referenceMaterials: List<ReferenceMaterialItem> = listOf(
-        ReferenceMaterialItem("Thattadavu 1-5 Practice Demonstration", "Video · 06:15", true),
-        ReferenceMaterialItem("Dhyana Sloka & Mooshika Vahana Text Notes", "PDF Notes · 3 pages", false)
-    ),
-    val uploadHomeworkTitle: String = "Upload your homework videos",
-    val uploadHomeworkSubtitle: String = "Upload your Thattadavu 1-5 or Sloka practice video for instructor feedback.",
-    val evaluationTitle: String = "Instructor evaluation",
-    val evaluationChecklist: List<EvaluationCheckItem> = listOf(
-        EvaluationCheckItem("Anga Shuddham", true),
-        EvaluationCheckItem("Aramandi", true),
-        EvaluationCheckItem("Mudras Clarity", true),
-        EvaluationCheckItem("Bhavam", false),
-        EvaluationCheckItem("Steps", true),
-        EvaluationCheckItem("Tala", true),
-        EvaluationCheckItem("Leg Posture", true),
-        EvaluationCheckItem("Neatness", true),
-        EvaluationCheckItem("Body Stiffness", false),
-        EvaluationCheckItem("Back Position", true)
-    ),
-    val instructorComment: String = "Meera Iyer: \"Good progress on aramandi posture and footwork. Focus on mudra clarity in steps 3 to 5 during daily practice.\"",
+    val title: String = "Practice at your pace",
+    val subtitle: String = "Your daily sadhana",
+    val assignedItems: List<DailySadhanaItem> = emptyList(),
+    val isLoading: Boolean = false,
+    val errorMessage: String? = null,
     val selectedTab: HomeTab = HomeTab.PRACTICE,
     val navigationEvent: PracticeLibraryNavigationEvent = PracticeLibraryNavigationEvent.None
 )

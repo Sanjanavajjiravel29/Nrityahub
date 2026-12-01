@@ -630,5 +630,56 @@ class HomeworkManagementUnitTest {
         assertEquals(instructorFeedback, result.instructorComment)
         assertFalse(result.instructorComment.contains(studentNote))
     }
+
+    @Test
+    fun testFilterStudentPracticeAssignmentsRetainsOnlyTattadavu() {
+        val assignments = listOf(
+            HomeworkItemDto(
+                id = 11,
+                batchId = 1,
+                instructorId = 11,
+                title = "Tattadavu",
+                topic = "1 - 8 steps",
+                isSubmitted = true,
+                mySubmission = com.simats.nritahub.data.remote.dto.StudentSubmissionSummaryDto(
+                    id = 19,
+                    status = "Reviewed"
+                )
+            ),
+            HomeworkItemDto(
+                id = 10,
+                batchId = 1,
+                instructorId = 11,
+                title = "Tatta Adavu Posture & Rhythm",
+                topic = "Tatta Adavu Step 1-4"
+            ),
+            HomeworkItemDto(
+                id = 9,
+                batchId = 1,
+                instructorId = 11,
+                title = "Tattadavu 1 Practice",
+                topic = "Tattadavu step 1"
+            )
+        )
+
+        val filtered = com.simats.nritahub.ui.submit.filterStudentPracticeAssignments(assignments)
+
+        assertEquals(1, filtered.size)
+        assertEquals(11, filtered[0].id)
+        assertEquals("Tattadavu", filtered[0].title)
+        assertEquals(true, filtered[0].isSubmitted)
+        assertEquals("Reviewed", filtered[0].mySubmission?.status)
+    }
+
+    @Test
+    fun testFilterStudentPracticeAssignmentsExcludesUnwantedWhenTattadavuAbsent() {
+        val assignments = listOf(
+            HomeworkItemDto(id = 10, batchId = 1, instructorId = 11, title = "Tatta Adavu Posture & Rhythm"),
+            HomeworkItemDto(id = 9, batchId = 1, instructorId = 11, title = "Tattadavu 1 Practice")
+        )
+
+        val filtered = com.simats.nritahub.ui.submit.filterStudentPracticeAssignments(assignments)
+        assertTrue(filtered.isEmpty())
+    }
 }
 

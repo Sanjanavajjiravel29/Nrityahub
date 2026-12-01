@@ -3,6 +3,8 @@ package com.simats.nritahub.data.remote.api
 import com.simats.nritahub.data.remote.dto.CreateFeeRequest
 import com.simats.nritahub.data.remote.dto.CreateFeeResponse
 import com.simats.nritahub.data.remote.dto.FeesListResponse
+import com.simats.nritahub.data.remote.dto.GenerateMonthlyCycleRequest
+import com.simats.nritahub.data.remote.dto.GenerateMonthlyCycleResponse
 import com.simats.nritahub.data.remote.dto.GenericApiResponse
 import com.simats.nritahub.data.remote.dto.UpdateFeeStatusRequest
 import retrofit2.Response
@@ -18,7 +20,8 @@ interface FeeApiService {
         @Query("type") type: String? = null,
         @Query("record_type") recordType: String? = null,
         @Query("user_id") userId: Int? = null,
-        @Query("status") status: String? = null
+        @Query("status") status: String? = null,
+        @Query("period") period: String? = null
     ): Response<FeesListResponse>
 
     @POST("fees/create_fee.php")
@@ -30,5 +33,10 @@ interface FeeApiService {
     suspend fun updateFeeStatus(
         @Body request: UpdateFeeStatusRequest
     ): Response<GenericApiResponse>
+
+    @POST("fees/generate_monthly_cycle.php")
+    suspend fun generateMonthlyCycle(
+        @Body request: GenerateMonthlyCycleRequest
+    ): Response<GenerateMonthlyCycleResponse>
 }
 

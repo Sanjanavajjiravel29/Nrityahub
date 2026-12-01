@@ -18,6 +18,8 @@ import com.simats.nritahub.data.session.UserSessionManager
 import com.simats.nritahub.ui.academy.JoinAcademyScreen
 import com.simats.nritahub.ui.admin.AdministratorDashboardScreen
 import com.simats.nritahub.ui.adminprofile.AdministratorProfileScreen
+import com.simats.nritahub.ui.adminprograms.AdminProgramsScreen
+import com.simats.nritahub.ui.admintimetable.AdminTimetableScreen
 import com.simats.nritahub.ui.attendance.AttendanceHistoryScreen
 import com.simats.nritahub.ui.batches.ManageBatchesScreen
 import com.simats.nritahub.ui.events.EventsAnnouncementsScreen
@@ -34,6 +36,7 @@ import com.simats.nritahub.ui.progress.MyProgressScreen
 import com.simats.nritahub.ui.reference.ReferenceLibraryScreen
 import com.simats.nritahub.ui.review.ReviewPracticeScreen
 import com.simats.nritahub.ui.roster.BatchStudentRosterScreen
+import com.simats.nritahub.ui.roster.StudentDetailScreen
 import com.simats.nritahub.ui.schedule.ClassScheduleScreen
 import com.simats.nritahub.ui.splash.SplashScreen
 import com.simats.nritahub.ui.submit.SubmitAssignmentScreen
@@ -53,6 +56,7 @@ enum class Screen {
     Notifications,          // Page 21
     InstructorDashboard,    // Page 24
     BatchStudentRoster,     // Page 25
+    StudentDetail,          // Instructor Student Profile / Details
     MarkAttendance,         // Page 26
     ReviewPractice,         // Page 27
     InstructorProfile,      // Page 28
@@ -60,6 +64,8 @@ enum class Screen {
     ManageBatches,          // Page 30
     FeeManagement,          // Page 31
     AdministratorProfile,   // Page 32
+    AdminPrograms,          // Admin Create & Manage Programs
+    AdminTimetable,         // Admin Academy Class Schedule & Timetable
     ReferenceLibrary,       // Stage 2C
     Home
 }
@@ -99,6 +105,11 @@ fun NrityaHubApp() {
 
     var currentScreen by remember { mutableStateOf(initialScreen) }
     var selectedReviewSubmissionId by remember { mutableStateOf<Int?>(null) }
+    var selectedPracticeHomeworkId by remember { mutableStateOf<Int?>(null) }
+    var selectedRosterBatchId by remember { mutableStateOf<Int?>(null) }
+    var selectedRosterStudentId by remember { mutableStateOf<Int?>(null) }
+    var reviewPracticeOrigin by remember { mutableStateOf(Screen.InstructorDashboard) }
+    var submitAssignmentOrigin by remember { mutableStateOf(Screen.StudentHome) }
     val coroutineScope = rememberCoroutineScope()
     val authRepository = remember { AuthRepository() }
 
@@ -111,6 +122,10 @@ fun NrityaHubApp() {
                 // Safely handle network error or server offline
             } finally {
                 sessionManager.clearSession()
+                selectedPracticeHomeworkId = null
+                selectedReviewSubmissionId = null
+                selectedRosterBatchId = null
+                selectedRosterStudentId = null
                 currentScreen = Screen.JoinAcademy
             }
         }
@@ -119,6 +134,19 @@ fun NrityaHubApp() {
     // Prevent hardware back button from navigating back to authenticated screens after logout
     BackHandler(enabled = (currentScreen == Screen.JoinAcademy)) {
         (context as? ComponentActivity)?.finish()
+    }
+
+    // Admin system back button returns to Admin Overview from Admin sub-screens
+    BackHandler(
+        enabled = currentScreen in setOf(
+            Screen.ManageBatches,
+            Screen.FeeManagement,
+            Screen.AdministratorProfile,
+            Screen.AdminPrograms,
+            Screen.AdminTimetable
+        )
+    ) {
+        currentScreen = Screen.AdministratorDashboard
     }
 
     when (currentScreen) {
@@ -143,58 +171,88 @@ fun NrityaHubApp() {
             )
         }
         Screen.StudentHome -> {
-            StudentHomeScreen(
-                onNavigateToClassDetails = { currentScreen = Screen.ClassSchedule },
-                onNavigateToSadhana = { currentScreen = Screen.SubmitAssignment },
-                onNavigateToEvents = { currentScreen = Screen.EventsAnnouncements },
-                onNavigateToNotifications = { currentScreen = Screen.Notifications },
-                onNavigateToFees = { currentScreen = Screen.FeesInvoices },
-                onNavigateToAttendance = { currentScreen = Screen.AttendanceHistory },
-                onNavigateToSchedule = { currentScreen = Screen.ClassSchedule },
-                onNavigateToPractice = { currentScreen = Screen.PracticeLibrary },
-                onNavigateToProgress = { currentScreen = Screen.MyProgress },
-                onLogout = handleLogout
-            )
+            val activeUserId = sessionManager.getUserId()
+            androidx.compose.runtime.key(activeUserId) {
+                StudentHomeScreen(
+                    onNavigateToClassDetails = { currentScreen = Screen.ClassSchedule },
+                    onNavigateToSadhana = { hwId ->
+                        selectedPracticeHomeworkId = hwId
+                        submitAssignmentOrigin = Screen.StudentHome
+                        currentScreen = Screen.SubmitAssignment
+                    },
+                    onNavigateToEvents = { currentScreen = Screen.EventsAnnouncements },
+                    onNavigateToNotifications = { currentScreen = Screen.Notifications },
+                    onNavigateToFees = { currentScreen = Screen.FeesInvoices },
+                    onNavigateToAttendance = { currentScreen = Screen.AttendanceHistory },
+                    onNavigateToSchedule = { currentScreen = Screen.ClassSchedule },
+                    onNavigateToPractice = { currentScreen = Screen.PracticeLibrary },
+                    onNavigateToProgress = { currentScreen = Screen.MyProgress },
+                    onLogout = handleLogout
+                )
+            }
         }
         Screen.ClassSchedule -> {
-            ClassScheduleScreen(
-                onNavigateToHome = { currentScreen = Screen.StudentHome },
-                onNavigateToClassDetail = { currentScreen = Screen.ClassSchedule },
-                onNavigateToPractice = { currentScreen = Screen.PracticeLibrary },
-                onNavigateToProgress = { currentScreen = Screen.MyProgress }
-            )
+            val activeUserId = sessionManager.getUserId()
+            androidx.compose.runtime.key(activeUserId) {
+                ClassScheduleScreen(
+                    onNavigateToHome = { currentScreen = Screen.StudentHome },
+                    onNavigateToClassDetail = { currentScreen = Screen.ClassSchedule },
+                    onNavigateToPractice = { currentScreen = Screen.PracticeLibrary },
+                    onNavigateToProgress = { currentScreen = Screen.MyProgress }
+                )
+            }
         }
         Screen.PracticeLibrary -> {
-            PracticeLibraryScreen(
-                onNavigateToHome = { currentScreen = Screen.StudentHome },
-                onNavigateToResourceDetail = { currentScreen = Screen.SubmitAssignment },
-                onNavigateToSchedule = { currentScreen = Screen.ClassSchedule },
-                onNavigateToProgress = { currentScreen = Screen.MyProgress }
-            )
+            val activeUserId = sessionManager.getUserId()
+            androidx.compose.runtime.key(activeUserId) {
+                PracticeLibraryScreen(
+                    onNavigateToHome = { currentScreen = Screen.StudentHome },
+                    onNavigateToAssignment = { hwId ->
+                        selectedPracticeHomeworkId = hwId
+                        submitAssignmentOrigin = Screen.PracticeLibrary
+                        currentScreen = Screen.SubmitAssignment
+                    },
+                    onNavigateToSchedule = { currentScreen = Screen.ClassSchedule },
+                    onNavigateToProgress = { currentScreen = Screen.MyProgress }
+                )
+            }
         }
         Screen.SubmitAssignment -> {
-            SubmitAssignmentScreen(
-                onBackToPrevious = { currentScreen = Screen.StudentHome },
-                onSubmitSuccess = { currentScreen = Screen.StudentHome }
-            )
+            val activeUserId = sessionManager.getUserId()
+            androidx.compose.runtime.key(activeUserId) {
+                SubmitAssignmentScreen(
+                    initialHomeworkId = selectedPracticeHomeworkId,
+                    onBackToPrevious = { currentScreen = submitAssignmentOrigin },
+                    onSubmitSuccess = { currentScreen = submitAssignmentOrigin }
+                )
+            }
         }
         Screen.MyProgress -> {
-            MyProgressScreen(
-                onNavigateToHome = { currentScreen = Screen.StudentHome },
-                onNavigateToSchedule = { currentScreen = Screen.ClassSchedule },
-                onNavigateToPractice = { currentScreen = Screen.PracticeLibrary },
-                onNavigateToAttendanceHistory = { currentScreen = Screen.AttendanceHistory }
-            )
+            val activeUserId = sessionManager.getUserId()
+            androidx.compose.runtime.key(activeUserId) {
+                MyProgressScreen(
+                    onNavigateToHome = { currentScreen = Screen.StudentHome },
+                    onNavigateToSchedule = { currentScreen = Screen.ClassSchedule },
+                    onNavigateToPractice = { currentScreen = Screen.PracticeLibrary },
+                    onNavigateToAttendanceHistory = { currentScreen = Screen.AttendanceHistory }
+                )
+            }
         }
         Screen.AttendanceHistory -> {
-            AttendanceHistoryScreen(
-                onBackToPrevious = { currentScreen = Screen.StudentHome }
-            )
+            val activeUserId = sessionManager.getUserId()
+            androidx.compose.runtime.key(activeUserId) {
+                AttendanceHistoryScreen(
+                    onBackToPrevious = { currentScreen = Screen.StudentHome }
+                )
+            }
         }
         Screen.FeesInvoices -> {
-            FeesInvoicesScreen(
-                onBackToPrevious = { currentScreen = Screen.StudentHome }
-            )
+            val activeUserId = sessionManager.getUserId()
+            androidx.compose.runtime.key(activeUserId) {
+                FeesInvoicesScreen(
+                    onBackToPrevious = { currentScreen = Screen.StudentHome }
+                )
+            }
         }
         Screen.EventsAnnouncements -> {
             EventsAnnouncementsScreen(
@@ -202,9 +260,12 @@ fun NrityaHubApp() {
             )
         }
         Screen.Notifications -> {
-            NotificationsScreen(
-                onBackToPrevious = { currentScreen = Screen.StudentHome }
-            )
+            val activeUserId = sessionManager.getUserId()
+            androidx.compose.runtime.key(activeUserId) {
+                NotificationsScreen(
+                    onBackToPrevious = { currentScreen = Screen.StudentHome }
+                )
+            }
         }
         Screen.InstructorDashboard -> {
             InstructorDashboardScreen(
@@ -212,18 +273,50 @@ fun NrityaHubApp() {
                 onMarkAttendanceClicked = { currentScreen = Screen.MarkAttendance },
                 onReviewClicked = { subId ->
                     selectedReviewSubmissionId = subId
+                    reviewPracticeOrigin = Screen.InstructorDashboard
                     currentScreen = Screen.ReviewPractice
                 },
-                onNavigateToBatches = { currentScreen = Screen.BatchStudentRoster },
+                onNavigateToBatches = {
+                    selectedRosterBatchId = null
+                    currentScreen = Screen.BatchStudentRoster
+                },
                 onNavigateToProfile = { currentScreen = Screen.InstructorProfile },
                 onNavigateToReferenceLibrary = { currentScreen = Screen.ReferenceLibrary }
             )
         }
         Screen.BatchStudentRoster -> {
             BatchStudentRosterScreen(
+                initialBatchId = selectedRosterBatchId,
                 onNavigateToToday = { currentScreen = Screen.InstructorDashboard },
+                onNavigateToReviews = {
+                    selectedReviewSubmissionId = null
+                    reviewPracticeOrigin = Screen.BatchStudentRoster
+                    currentScreen = Screen.ReviewPractice
+                },
+                onNavigateToProfile = { currentScreen = Screen.InstructorProfile },
+                onNavigateToStudentDetail = { studentId, batchId ->
+                    selectedRosterStudentId = studentId
+                    selectedRosterBatchId = batchId
+                    currentScreen = Screen.StudentDetail
+                },
                 onNavigateToAttendance = { currentScreen = Screen.MarkAttendance }
             )
+        }
+        Screen.StudentDetail -> {
+            val targetStudentId = selectedRosterStudentId
+            if (targetStudentId == null || targetStudentId <= 0) {
+                currentScreen = Screen.BatchStudentRoster
+            } else {
+                StudentDetailScreen(
+                    studentId = targetStudentId,
+                    onBackToPrevious = { currentScreen = Screen.BatchStudentRoster },
+                    onOpenSubmissionReview = { subId ->
+                        selectedReviewSubmissionId = subId
+                        reviewPracticeOrigin = Screen.StudentDetail
+                        currentScreen = Screen.ReviewPractice
+                    }
+                )
+            }
         }
         Screen.MarkAttendance -> {
             MarkAttendanceScreen(
@@ -237,12 +330,28 @@ fun NrityaHubApp() {
             )
         }
         Screen.ReviewPractice -> {
+            val isInstructorRole = sessionManager.getUserRole()?.lowercase()?.trim() != "admin"
             ReviewPracticeScreen(
                 initialSubmissionId = selectedReviewSubmissionId,
+                showInstructorBottomBar = isInstructorRole,
+                onNavigateToToday = {
+                    selectedReviewSubmissionId = null
+                    currentScreen = Screen.InstructorDashboard
+                },
+                onNavigateToBatches = {
+                    selectedReviewSubmissionId = null
+                    currentScreen = Screen.BatchStudentRoster
+                },
+                onNavigateToProfile = {
+                    selectedReviewSubmissionId = null
+                    currentScreen = Screen.InstructorProfile
+                },
                 onBackToPrevious = {
                     selectedReviewSubmissionId = null
                     currentScreen = if (sessionManager.getUserRole()?.lowercase()?.trim() == "admin") {
                         Screen.AdministratorDashboard
+                    } else if (reviewPracticeOrigin == Screen.StudentDetail && selectedRosterStudentId != null) {
+                        Screen.StudentDetail
                     } else {
                         Screen.InstructorDashboard
                     }
@@ -252,18 +361,37 @@ fun NrityaHubApp() {
         Screen.InstructorProfile -> {
             InstructorProfileScreen(
                 onNavigateToToday = { currentScreen = Screen.InstructorDashboard },
+                onNavigateToBatches = { batchId ->
+                    selectedRosterBatchId = batchId
+                    currentScreen = Screen.BatchStudentRoster
+                },
+                onNavigateToReviews = {
+                    selectedReviewSubmissionId = null
+                    reviewPracticeOrigin = Screen.InstructorProfile
+                    currentScreen = Screen.ReviewPractice
+                },
                 onSignOut = handleLogout
             )
         }
         Screen.AdministratorDashboard -> {
             AdministratorDashboardScreen(
-                onNavigateToNotifications = { currentScreen = Screen.Notifications },
+                onNavigateToPrograms = { currentScreen = Screen.AdminPrograms },
                 onNavigateToFees = { currentScreen = Screen.FeeManagement },
-                onNavigateToSchedule = { currentScreen = Screen.ClassSchedule },
+                onNavigateToSchedule = { currentScreen = Screen.AdminTimetable },
                 onNavigateToProfile = { currentScreen = Screen.AdministratorProfile },
                 onNavigateToBatches = { currentScreen = Screen.ManageBatches },
                 onNavigateToAttendance = { currentScreen = Screen.MarkAttendance },
                 onNavigateToReferenceLibrary = { currentScreen = Screen.ReferenceLibrary }
+            )
+        }
+        Screen.AdminPrograms -> {
+            AdminProgramsScreen(
+                onBackToPrevious = { currentScreen = Screen.AdministratorDashboard }
+            )
+        }
+        Screen.AdminTimetable -> {
+            AdminTimetableScreen(
+                onBackToPrevious = { currentScreen = Screen.AdministratorDashboard }
             )
         }
         Screen.ReferenceLibrary -> {
@@ -279,17 +407,23 @@ fun NrityaHubApp() {
         }
         Screen.ManageBatches -> {
             ManageBatchesScreen(
-                onNavigateToOverview = { currentScreen = Screen.AdministratorDashboard }
+                onNavigateToOverview = { currentScreen = Screen.AdministratorDashboard },
+                onNavigateToFees = { currentScreen = Screen.FeeManagement },
+                onNavigateToProfile = { currentScreen = Screen.AdministratorProfile }
             )
         }
         Screen.FeeManagement -> {
             FeeManagementScreen(
-                onNavigateToOverview = { currentScreen = Screen.AdministratorDashboard }
+                onNavigateToOverview = { currentScreen = Screen.AdministratorDashboard },
+                onNavigateToBatches = { currentScreen = Screen.ManageBatches },
+                onNavigateToProfile = { currentScreen = Screen.AdministratorProfile }
             )
         }
         Screen.AdministratorProfile -> {
             AdministratorProfileScreen(
                 onNavigateToOverview = { currentScreen = Screen.AdministratorDashboard },
+                onNavigateToBatches = { currentScreen = Screen.ManageBatches },
+                onNavigateToFees = { currentScreen = Screen.FeeManagement },
                 onSignOut = handleLogout
             )
         }

@@ -1,5 +1,6 @@
 package com.simats.nritahub.ui.instructorprofile
 
+import com.simats.nritahub.ui.instructor.InstructorBatchCardItem
 import com.simats.nritahub.ui.instructor.InstructorTab
 
 data class InstructorSettingOption(
@@ -11,6 +12,8 @@ data class InstructorSettingOption(
 sealed interface InstructorProfileNavigationEvent {
     data object None : InstructorProfileNavigationEvent
     data object NavigateToToday : InstructorProfileNavigationEvent
+    data class NavigateToBatches(val batchId: Int? = null) : InstructorProfileNavigationEvent
+    data object NavigateToReviews : InstructorProfileNavigationEvent
     data object EditProfileClicked : InstructorProfileNavigationEvent
     data object SignOutClicked : InstructorProfileNavigationEvent
 }
@@ -25,15 +28,8 @@ data class InstructorProfileUiState(
     val yearsExperienceText: String = "8 years of teaching experience",
     val bioText: String = "I help young dancers build a strong foundation in Bharatanatyam, with care for posture, rhythm and expression. Every class is a small step towards confident, joyful practice.",
     val specialisations: List<String> = listOf("Bharatanatyam", "Adavu & posture", "Hasta basics"),
-    val activeBatchesSummary: String = "2 active batches · 38 students",
-    val batch1Title: String = "Bharatanatyam Foundation F2",
-    val batch1Time: String = "4:30–5:30 PM",
-    val batch1Details: String = "18 students · Studio 1 · Hasta basics",
-    val batch1Schedule: String = "Today · Tuesday, 6 October",
-    val batch2Title: String = "Bharatanatyam Foundation F1",
-    val batch2Time: String = "6:00–7:00 PM",
-    val batch2Details: String = "20 students · Studio 2 · Tatta Adavu & posture",
-    val batch2Schedule: String = "Tue, Thu & Sat · Repeat 3x weekly",
+    val activeBatchesSummary: String = "0 active batches · 0 students",
+    val teachingBatches: List<InstructorBatchCardItem> = emptyList(),
     val settingsOptions: List<InstructorSettingOption> = listOf(
         InstructorSettingOption("Account & security", "Contact details and password", "account"),
         InstructorSettingOption("Notification preferences", "Class reminders & submission alerts · On", "notifications"),

@@ -47,8 +47,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.simats.nritahub.ui.admin.AdminBottomNavigationBar
 import com.simats.nritahub.ui.admin.AdminTab
-import com.simats.nritahub.ui.admin.AdminTabIcon
 import com.simats.nritahub.ui.theme.CardBackground
 import com.simats.nritahub.ui.theme.CardBorder
 import com.simats.nritahub.ui.theme.CreamBackground
@@ -63,10 +63,16 @@ import com.simats.nritahub.ui.theme.SoftLavenderBadge
 fun AdministratorProfileScreen(
     viewModel: AdministratorProfileViewModel = remember { AdministratorProfileViewModel() },
     onNavigateToOverview: () -> Unit,
+    onNavigateToBatches: () -> Unit = {},
+    onNavigateToFees: () -> Unit = {},
     onSignOut: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var showLogoutDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        viewModel.loadAdminProfileAndSummary()
+    }
 
     if (showLogoutDialog) {
         AlertDialog(
@@ -122,6 +128,14 @@ fun AdministratorProfileScreen(
                 onNavigateToOverview()
                 viewModel.onNavigationHandled()
             }
+            AdministratorProfileNavigationEvent.NavigateToBatches -> {
+                onNavigateToBatches()
+                viewModel.onNavigationHandled()
+            }
+            AdministratorProfileNavigationEvent.NavigateToFees -> {
+                onNavigateToFees()
+                viewModel.onNavigationHandled()
+            }
             AdministratorProfileNavigationEvent.SignOutClicked -> {
                 showLogoutDialog = true
                 viewModel.onNavigationHandled()
@@ -151,43 +165,10 @@ fun AdministratorProfileContent(
     Scaffold(
         containerColor = CreamBackground,
         bottomBar = {
-            // Bottom 4-Tab Navigation Bar (Admin)
-            Card(
-                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-                colors = CardDefaults.cardColors(containerColor = CardBackground),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                border = BorderStroke(1.dp, CardBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 10.dp, horizontal = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceAround,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    AdminTab.entries.forEach { tab ->
-                        val isSelected = uiState.selectedTab == tab
-                        val contentColor = if (isSelected) DeepPlum else MutedBodyText
-
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable { onTabSelect(tab) }
-                        ) {
-                            AdminTabIcon(tab = tab, color = contentColor)
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = tab.name.lowercase().replaceFirstChar { it.uppercase() },
-                                fontSize = 11.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = contentColor
-                            )
-                        }
-                    }
-                }
-            }
+            AdminBottomNavigationBar(
+                selectedTab = uiState.selectedTab,
+                onTabSelect = onTabSelect
+            )
         }
     ) { innerPadding ->
         Column(

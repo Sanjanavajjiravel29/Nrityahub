@@ -62,6 +62,10 @@ fun NotificationsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
+    LaunchedEffect(Unit) {
+        viewModel.loadNotifications()
+    }
+
     LaunchedEffect(uiState.navigationEvent) {
         when (uiState.navigationEvent) {
             NotificationsNavigationEvent.NavigateBack -> {
@@ -258,6 +262,22 @@ fun NotificationsContent(
                 uiState.notifications
             } else {
                 uiState.notifications.filter { it.category == uiState.selectedCategory }
+            }
+
+            if (filteredList.isEmpty() && !uiState.isLoading) {
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = CardBackground),
+                    border = BorderStroke(1.dp, CardBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "You are all caught up! No notifications in this category.",
+                        fontSize = 14.sp,
+                        color = MutedBodyText,
+                        modifier = Modifier.padding(20.dp)
+                    )
+                }
             }
 
             filteredList.forEach { item ->

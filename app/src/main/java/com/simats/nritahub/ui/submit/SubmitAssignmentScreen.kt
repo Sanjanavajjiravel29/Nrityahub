@@ -10,6 +10,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -69,11 +71,16 @@ import com.simats.nritahub.ui.theme.SoftLavenderBadge
 @Composable
 fun SubmitAssignmentScreen(
     viewModel: SubmitAssignmentViewModel = remember { SubmitAssignmentViewModel() },
+    initialHomeworkId: Int? = null,
     onBackToPrevious: () -> Unit,
     onSubmitSuccess: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
+
+    LaunchedEffect(initialHomeworkId) {
+        viewModel.setPreferredHomeworkId(initialHomeworkId)
+    }
 
     val filePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -113,10 +120,12 @@ fun SubmitAssignmentScreen(
         onSubmitClick = { viewModel.onSubmitClicked(context.contentResolver) },
         onBackClick = viewModel::onBackClicked,
         onSelectHomework = viewModel::onSelectHomework,
-        onRetryClick = viewModel::loadAssignedHomework
+        onRetryClick = viewModel::loadAssignedHomework,
+        onRetryAiClick = viewModel::retryAiAnalysis
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SubmitAssignmentContent(
     uiState: SubmitAssignmentUiState,
@@ -127,7 +136,8 @@ fun SubmitAssignmentContent(
     onSubmitClick: () -> Unit,
     onBackClick: () -> Unit,
     onSelectHomework: (Int) -> Unit = {},
-    onRetryClick: () -> Unit = {}
+    onRetryClick: () -> Unit = {},
+    onRetryAiClick: () -> Unit = {}
 ) {
     Scaffold(
         containerColor = CreamBackground
@@ -143,7 +153,7 @@ fun SubmitAssignmentContent(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.Start
             ) {
                 IconButton(
                     onClick = onBackClick,
@@ -175,16 +185,6 @@ fun SubmitAssignmentContent(
                             cap = StrokeCap.Round
                         )
                     }
-                }
-
-                // Three dots trailing icon
-                Canvas(modifier = Modifier.size(16.dp)) {
-                    val r = 1.8.dp.toPx()
-                    val centerY = size.height / 2
-                    val w = size.width
-                    drawCircle(color = MediumMaroonText, radius = r, center = Offset(w * 0.2f, centerY))
-                    drawCircle(color = MediumMaroonText, radius = r, center = Offset(w * 0.5f, centerY))
-                    drawCircle(color = MediumMaroonText, radius = r, center = Offset(w * 0.8f, centerY))
                 }
             }
 
@@ -280,14 +280,15 @@ fun SubmitAssignmentContent(
                             text = uiState.successMessage,
                             color = Color(0xFF1B5E20),
                             fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
                         )
                     }
                 }
             }
 
-            // Homework Selector if multiple homework items exist
-            if (uiState.homeworkList.size > 1) {
+            // Homework Selector (displays retained Tattadavu chip and wraps cleanly across screen widths)
+            if (uiState.homeworkList.isNotEmpty()) {
                 Text(
                     text = "SELECT ASSIGNMENT",
                     fontSize = 10.sp,
@@ -296,11 +297,12 @@ fun SubmitAssignmentContent(
                     color = MediumMaroonText
                 )
                 Spacer(modifier = Modifier.height(6.dp))
-                Row(
+                FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     uiState.homeworkList.forEach { hw ->
                         val isSelected = hw.id == uiState.selectedHomeworkId
@@ -334,11 +336,12 @@ fun SubmitAssignmentContent(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Assignment Badge & Status Row
-            Row(
+            // Assignment Badge & Status Row (wraps cleanly on narrow screens)
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     modifier = Modifier
@@ -409,7 +412,10 @@ fun SubmitAssignmentContent(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f, fill = false)
+                            ) {
                                 Box(
                                     modifier = Modifier
                                         .size(32.dp)
@@ -420,7 +426,7 @@ fun SubmitAssignmentContent(
                                     Text("🎬", fontSize = 16.sp)
                                 }
                                 Spacer(modifier = Modifier.width(10.dp))
-                                Column {
+                                Column(modifier = Modifier.weight(1f, fill = false)) {
                                     Text(
                                         text = "REFERENCE DEMONSTRATION",
                                         fontSize = 10.sp,
@@ -438,6 +444,7 @@ fun SubmitAssignmentContent(
                             }
 
                             if (uiState.selectedHomework?.isAiEvaluable == true) {
+                                Spacer(modifier = Modifier.width(8.dp))
                                 Box(
                                     modifier = Modifier
                                         .background(Color(0xFFE8F5E9), shape = RoundedCornerShape(12.dp))
@@ -517,7 +524,7 @@ fun SubmitAssignmentContent(
                                         Text("♪", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                     }
                                     Spacer(modifier = Modifier.width(10.dp))
-                                    Column {
+                                    Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = "SOLLUKATTU / RHYTHM GUIDE",
                                             fontSize = 9.sp,
@@ -717,6 +724,105 @@ fun SubmitAssignmentContent(
                 uiState.submissionStatus.equals("Reviewed", ignoreCase = true) ||
                 !uiState.reviewedFeedback.isNullOrBlank()
 
+            // AI Movement Analysis Status Banner (shows genuine QUEUED / PROCESSING / FAILED / Awaiting Instructor Review without 0% placeholder scores)
+            val studentAi = uiState.aiAnalysis
+            val studentAiStatus = studentAi?.status?.trim()?.uppercase()
+            if (studentAi != null && (!isSubmissionReviewed || studentAiStatus != "COMPLETED")) {
+                val (aiBg, aiBorder, aiTitle, aiBody) = when (studentAiStatus) {
+                    "PROCESSING" -> listOf(
+                        SoftLavenderBadge,
+                        CardBorder,
+                        "AI MOVEMENT ANALYSIS · PROCESSING",
+                        "Evaluating your dance posture, araimandi depth, and timing. Results will be shared with your instructor once complete."
+                    )
+                    "QUEUED" -> listOf(
+                        SoftLavenderBadge,
+                        CardBorder,
+                        "AI MOVEMENT ANALYSIS · QUEUED",
+                        "Your practice recording is queued for automated movement evaluation."
+                    )
+                    "FAILED" -> listOf(
+                        Color(0xFFFFEBEE),
+                        Color(0xFFFFCDD2),
+                        "AI MOVEMENT ANALYSIS · UNAVAILABLE",
+                        studentAi.errorMessage?.takeIf { it.isNotBlank() }
+                            ?: "Automated movement evaluation could not complete for this recording."
+                    )
+                    "COMPLETED" -> listOf(
+                        Color(0xFFE8F5E9),
+                        Color(0xFFC8E6C9),
+                        "AI MOVEMENT ANALYSIS · READY FOR REVIEW",
+                        "Movement evaluation is complete and awaiting your instructor's approval before feedback is published."
+                    )
+                    else -> listOf(
+                        SoftLavenderBadge,
+                        CardBorder,
+                        "AI MOVEMENT ANALYSIS",
+                        "Status: ${studentAi.status}"
+                    )
+                }
+
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = aiBg as Color),
+                    border = BorderStroke(1.dp, aiBorder as Color),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (studentAiStatus == "QUEUED" || studentAiStatus == "PROCESSING") {
+                                CircularProgressIndicator(
+                                    color = DeepPlum,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            } else {
+                                Text("✨", fontSize = 13.sp)
+                            }
+                            Text(
+                                text = aiTitle as String,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp,
+                                color = if (studentAiStatus == "FAILED") Color(0xFFC62828) else DeepPlum
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = aiBody as String,
+                            fontSize = 12.sp,
+                            lineHeight = 18.sp,
+                            color = DarkMaroonText
+                        )
+                        if ((studentAiStatus == "FAILED" || studentAiStatus == "QUEUED") && uiState.selectedSubmissionId != null) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            OutlinedButton(
+                                onClick = onRetryAiClick,
+                                enabled = !uiState.isRetryingAi,
+                                border = BorderStroke(1.dp, DeepPlum),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text(
+                                    text = if (uiState.isRetryingAi) "Running AI Analysis..." else if (studentAiStatus == "FAILED") "Retry AI Analysis" else "Run Analysis Now",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = DeepPlum
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // 1. Common "Review & Feedback" Section
             if (isSubmissionReviewed) {
                 Card(
@@ -762,6 +868,8 @@ fun SubmitAssignmentContent(
                                     )
                                 }
                             }
+
+                            Spacer(modifier = Modifier.width(8.dp))
 
                             Box(
                                 modifier = Modifier
@@ -848,7 +956,10 @@ fun SubmitAssignmentContent(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                        ) {
                                             Text("✨", fontSize = 13.sp)
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Text(
@@ -859,6 +970,7 @@ fun SubmitAssignmentContent(
                                                 color = DeepPlum
                                             )
                                         }
+                                        Spacer(modifier = Modifier.width(8.dp))
                                         Box(
                                             modifier = Modifier
                                                 .background(Color(0xFFE8F5E9), shape = RoundedCornerShape(8.dp))
@@ -1135,7 +1247,8 @@ fun SubmitAssignmentContent(
                         text = uiState.privacyNotice,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
-                        color = DeepPlum
+                        color = DeepPlum,
+                        modifier = Modifier.weight(1f)
                     )
                 }
             }

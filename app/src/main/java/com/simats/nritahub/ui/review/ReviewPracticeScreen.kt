@@ -17,6 +17,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -70,6 +72,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -77,6 +80,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.simats.nritahub.R
 import com.simats.nritahub.ui.components.AiMovementAnalysisCard
 import com.simats.nritahub.ui.components.AiSnapshotDialog
+import com.simats.nritahub.ui.instructor.InstructorBottomNavigationBar
+import com.simats.nritahub.ui.instructor.InstructorTab
 import com.simats.nritahub.ui.theme.CardBackground
 import com.simats.nritahub.ui.theme.CardBorder
 import com.simats.nritahub.ui.theme.CreamBackground
@@ -93,6 +98,10 @@ fun ReviewPracticeScreen(
     viewModel: ReviewPracticeViewModel = remember(initialSubmissionId) {
         ReviewPracticeViewModel(initialSubmissionId = initialSubmissionId)
     },
+    showInstructorBottomBar: Boolean = false,
+    onNavigateToToday: () -> Unit = {},
+    onNavigateToBatches: () -> Unit = {},
+    onNavigateToProfile: () -> Unit = {},
     onBackToPrevious: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -118,6 +127,15 @@ fun ReviewPracticeScreen(
 
     ReviewPracticeContent(
         uiState = uiState,
+        showInstructorBottomBar = showInstructorBottomBar,
+        onTabSelect = { tab ->
+            when (tab) {
+                InstructorTab.TODAY -> onNavigateToToday()
+                InstructorTab.BATCHES -> onNavigateToBatches()
+                InstructorTab.PROFILE -> onNavigateToProfile()
+                InstructorTab.REVIEWS -> {}
+            }
+        },
         onFeedbackChange = viewModel::onFeedbackChanged,
         onNextStepChange = viewModel::onNextStepChanged,
         onChecklistItemToggle = viewModel::onChecklistItemToggled,
@@ -135,6 +153,7 @@ fun ReviewPracticeScreen(
         onNewDescriptionChange = viewModel::onNewDescriptionChanged,
         onNewDueDateChange = viewModel::onNewDueDateChanged,
         onApplyAiSuggestions = viewModel::applyAiSuggestionsToChecklist,
+        onRetryAi = viewModel::retryAiAnalysis,
         onToggleAiSnapshotModal = viewModel::onToggleAiSnapshotModal,
         onRetryClick = { viewModel.loadSubmissions() }
     )
@@ -162,9 +181,12 @@ fun ReviewPracticeScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ReviewPracticeContent(
     uiState: ReviewPracticeUiState,
+    showInstructorBottomBar: Boolean = false,
+    onTabSelect: (InstructorTab) -> Unit = {},
     onFeedbackChange: (String) -> Unit,
     onNextStepChange: (String) -> Unit,
     onChecklistItemToggle: (String) -> Unit = {},
@@ -182,11 +204,20 @@ fun ReviewPracticeContent(
     onNewDescriptionChange: (String) -> Unit = {},
     onNewDueDateChange: (String) -> Unit = {},
     onApplyAiSuggestions: () -> Unit = {},
+    onRetryAi: () -> Unit = {},
     onToggleAiSnapshotModal: (Boolean) -> Unit = {},
     onRetryClick: () -> Unit = {}
 ) {
     Scaffold(
-        containerColor = CreamBackground
+        containerColor = CreamBackground,
+        bottomBar = {
+            if (showInstructorBottomBar) {
+                InstructorBottomNavigationBar(
+                    selectedTab = InstructorTab.REVIEWS,
+                    onTabSelect = onTabSelect
+                )
+            }
+        }
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -195,11 +226,11 @@ fun ReviewPracticeContent(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 12.dp)
         ) {
-            // Header Bar
+            // Header Bar (Back Button only; single Assign Practice CTA sits in title row below)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.Start
             ) {
                 IconButton(
                     onClick = onBackClick,
@@ -232,30 +263,16 @@ fun ReviewPracticeContent(
                         )
                     }
                 }
-
-                // Header Action: "Assign Practice" button
-                Box(
-                    modifier = Modifier
-                        .background(DeepPlum, shape = RoundedCornerShape(16.dp))
-                        .clickable { onOpenCreateHomework() }
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = "+ Assign Practice",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Main Title & Action Row
-            Row(
+            // Main Title & Single "+ Assign Practice" Action Row
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = uiState.title,
@@ -364,11 +381,12 @@ fun ReviewPracticeContent(
             }
 
             // Filter Tabs (All / Pending / Reviewed)
-            Row(
+            FlowRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 listOf("All", "Pending", "Reviewed").forEach { filter ->
                     val isSelected = uiState.selectedFilter.equals(filter, ignoreCase = true)
@@ -490,7 +508,10 @@ fun ReviewPracticeContent(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f, fill = false)
+                ) {
                     Box(
                         modifier = Modifier
                             .size(38.dp)
@@ -512,9 +533,12 @@ fun ReviewPracticeContent(
                         text = uiState.studentNameAndBatch,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        color = DarkMaroonText
+                        color = DarkMaroonText,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                 }
+
+                Spacer(modifier = Modifier.width(8.dp))
 
                 val isReviewed = uiState.statusBadge.equals("Reviewed", ignoreCase = true)
                 Box(
@@ -560,7 +584,9 @@ fun ReviewPracticeContent(
                     ai = ai,
                     isInstructorView = true,
                     onApplySuggestions = onApplyAiSuggestions,
-                    onOpenSnapshot = { onToggleAiSnapshotModal(true) }
+                    onOpenSnapshot = { onToggleAiSnapshotModal(true) },
+                    onRetryAi = onRetryAi,
+                    isRetrying = uiState.isRetryingAi
                 )
                 Spacer(modifier = Modifier.height(14.dp))
             }
@@ -806,7 +832,8 @@ fun ReviewPracticeContent(
                         text = if (uiState.isPublished) "Feedback published successfully for student!" else uiState.privacyNotice,
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
-                        color = DeepPlum
+                        color = DeepPlum,
+                        modifier = Modifier.weight(1f)
                     )
                 }
             }
@@ -1088,7 +1115,7 @@ fun CreateHomeworkDialog(
                         colors = CheckboxDefaults.colors(checkedColor = DeepPlum)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Make Assignment AI-Evaluable",
                             fontSize = 13.sp,
@@ -1429,6 +1456,7 @@ fun SubmissionVideoPlayer(
                             if (!fileName.isNullOrBlank()) {
                                 Box(
                                     modifier = Modifier
+                                        .weight(1f, fill = false)
                                         .background(Color.Black.copy(alpha = 0.65f), shape = RoundedCornerShape(12.dp))
                                         .padding(horizontal = 10.dp, vertical = 4.dp)
                                 ) {
@@ -1436,12 +1464,16 @@ fun SubmissionVideoPlayer(
                                         text = fileName,
                                         color = Color.White,
                                         fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             } else {
                                 Spacer(modifier = Modifier.width(1.dp))
                             }
+
+                            Spacer(modifier = Modifier.width(8.dp))
 
                             Box(
                                 modifier = Modifier

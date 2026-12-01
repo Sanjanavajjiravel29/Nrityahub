@@ -25,7 +25,7 @@ object ApiConfig {
      * Default for phone testing on academy Wi-Fi: [EnvironmentMode.LOCAL_LAN]
      * For remote testing when away from academy network: [EnvironmentMode.NGROK]
      */
-    var ACTIVE_MODE: EnvironmentMode = EnvironmentMode.LOCAL_LAN
+    var ACTIVE_MODE: EnvironmentMode = EnvironmentMode.NGROK
 
     /**
      * Local LAN IP of the workstation running XAMPP Apache.

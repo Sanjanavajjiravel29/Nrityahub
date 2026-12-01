@@ -33,7 +33,16 @@ data class StudentSubmissionSummaryDto(
     val videoUrl: String? = null,
 
     @SerializedName("submitted_at")
-    val submittedAt: String? = null
+    val submittedAt: String? = null,
+
+    @SerializedName("ai_status")
+    val aiStatus: String? = null,
+
+    @SerializedName("ai_error_message")
+    val aiErrorMessage: String? = null,
+
+    @SerializedName("has_published_review")
+    val hasPublishedReview: Boolean? = false
 )
 
 /**
@@ -252,6 +261,9 @@ data class SubmissionItemDto(
     @SerializedName("reviewer_name")
     val reviewerName: String? = null,
 
+    @SerializedName("review_status")
+    val reviewStatus: String? = null,
+
     @SerializedName("feedback")
     val feedback: String? = null,
 
@@ -431,5 +443,24 @@ data class ReviewSubmissionResponse(
 
     @SerializedName("review")
     val review: Map<String, Any>? = null
+)
+
+data class RetryAiAnalysisRequest(
+    @SerializedName("submission_id")
+    val submissionId: Int
+)
+
+data class RetryAiAnalysisResponse(
+    @SerializedName("success")
+    val success: Boolean,
+
+    @SerializedName("message")
+    val message: String? = null,
+
+    @SerializedName("status")
+    val status: String? = null,
+
+    @SerializedName("ai_analysis")
+    val aiAnalysis: AiMovementAnalysisDto? = null
 )
 

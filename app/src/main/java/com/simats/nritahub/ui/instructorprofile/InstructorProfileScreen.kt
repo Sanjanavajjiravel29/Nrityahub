@@ -8,6 +8,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,8 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -35,7 +35,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,8 +52,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.simats.nritahub.R
+import com.simats.nritahub.ui.instructor.InstructorBottomNavigationBar
 import com.simats.nritahub.ui.instructor.InstructorTab
-import com.simats.nritahub.ui.instructor.InstructorTabIcon
 import com.simats.nritahub.ui.theme.CardBackground
 import com.simats.nritahub.ui.theme.CardBorder
 import com.simats.nritahub.ui.theme.CreamBackground
@@ -65,6 +67,8 @@ import com.simats.nritahub.ui.theme.SoftLavenderBadge
 fun InstructorProfileScreen(
     viewModel: InstructorProfileViewModel = remember { InstructorProfileViewModel() },
     onNavigateToToday: () -> Unit,
+    onNavigateToBatches: (Int?) -> Unit = {},
+    onNavigateToReviews: () -> Unit = {},
     onSignOut: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -119,9 +123,17 @@ fun InstructorProfileScreen(
     }
 
     LaunchedEffect(uiState.navigationEvent) {
-        when (uiState.navigationEvent) {
+        when (val event = uiState.navigationEvent) {
             InstructorProfileNavigationEvent.NavigateToToday -> {
                 onNavigateToToday()
+                viewModel.onNavigationHandled()
+            }
+            is InstructorProfileNavigationEvent.NavigateToBatches -> {
+                onNavigateToBatches(event.batchId)
+                viewModel.onNavigationHandled()
+            }
+            InstructorProfileNavigationEvent.NavigateToReviews -> {
+                onNavigateToReviews()
                 viewModel.onNavigationHandled()
             }
             InstructorProfileNavigationEvent.SignOutClicked -> {
@@ -138,58 +150,28 @@ fun InstructorProfileScreen(
     InstructorProfileContent(
         uiState = uiState,
         onEditProfileClick = viewModel::onEditProfileClicked,
+        onViewAllBatchesClick = { batchId -> viewModel.onViewAllBatchesClicked(batchId) },
         onSignOutClick = viewModel::onSignOutClicked,
         onTabSelect = viewModel::onTabSelected
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun InstructorProfileContent(
     uiState: InstructorProfileUiState,
     onEditProfileClick: () -> Unit = {},
+    onViewAllBatchesClick: (Int?) -> Unit = {},
     onSignOutClick: () -> Unit,
     onTabSelect: (InstructorTab) -> Unit
 ) {
     Scaffold(
         containerColor = CreamBackground,
         bottomBar = {
-            // Bottom 4-Tab Navigation Bar (Instructor)
-            Card(
-                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-                colors = CardDefaults.cardColors(containerColor = CardBackground),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                border = BorderStroke(1.dp, CardBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 10.dp, horizontal = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceAround,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    InstructorTab.entries.forEach { tab ->
-                        val isSelected = uiState.selectedTab == tab
-                        val contentColor = if (isSelected) DeepPlum else MutedBodyText
-
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable { onTabSelect(tab) }
-                        ) {
-                            InstructorTabIcon(tab = tab, color = contentColor)
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = tab.name.lowercase().replaceFirstChar { it.uppercase() },
-                                fontSize = 11.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = contentColor
-                            )
-                        }
-                    }
-                }
-            }
+            InstructorBottomNavigationBar(
+                selectedTab = uiState.selectedTab,
+                onTabSelect = onTabSelect
+            )
         }
     ) { innerPadding ->
         Column(
@@ -236,7 +218,7 @@ fun InstructorProfileContent(
 
                         Spacer(modifier = Modifier.width(14.dp))
 
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = uiState.instructorName,
                                 fontFamily = FontFamily.Serif,
@@ -331,8 +313,9 @@ fun InstructorProfileContent(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    Row(
+                    FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         uiState.specialisations.forEach { spec ->
@@ -365,14 +348,18 @@ fun InstructorProfileContent(
                     text = "Your teaching batches",
                     fontFamily = FontFamily.Serif,
                     fontSize = 22.sp,
-                    color = DarkMaroonText
+                    color = DarkMaroonText,
+                    modifier = Modifier.weight(1f)
                 )
+
+                Spacer(modifier = Modifier.width(8.dp))
 
                 Text(
                     text = "View all",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = DeepPlum
+                    color = DeepPlum,
+                    modifier = Modifier.clickable { onViewAllBatchesClick(null) }
                 )
             }
 
@@ -404,95 +391,67 @@ fun InstructorProfileContent(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    // Batch 1
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = uiState.batch1Title,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = DarkMaroonText
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = uiState.batch1Time,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = DeepPlum
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = uiState.batch1Details,
-                                fontSize = 12.sp,
-                                color = MutedBodyText
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = uiState.batch1Schedule,
-                                fontSize = 11.sp,
-                                color = MutedBodyText
-                            )
-                        }
+                    if (uiState.teachingBatches.isEmpty()) {
+                        Text(
+                            text = "No active teaching batches assigned.",
+                            fontSize = 12.sp,
+                            color = MutedBodyText
+                        )
+                    } else {
+                        uiState.teachingBatches.forEachIndexed { index, batch ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onViewAllBatchesClick(batch.id) },
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = batch.title,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = DarkMaroonText
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = batch.timeText,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = DeepPlum
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = batch.detailText,
+                                        fontSize = 12.sp,
+                                        color = MutedBodyText
+                                    )
+                                    if (batch.scheduleText.isNotBlank()) {
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = batch.scheduleText,
+                                            fontSize = 11.sp,
+                                            color = MutedBodyText
+                                        )
+                                    }
+                                }
 
-                        Canvas(modifier = Modifier.size(12.dp)) {
-                            val w = size.width
-                            val h = size.height
-                            val stroke = 1.5.dp.toPx()
-                            drawLine(color = DeepPlum, start = Offset(0f, 0f), end = Offset(w, h / 2), strokeWidth = stroke, cap = StrokeCap.Round)
-                            drawLine(color = DeepPlum, start = Offset(w, h / 2), end = Offset(0f, h), strokeWidth = stroke, cap = StrokeCap.Round)
-                        }
-                    }
+                                Spacer(modifier = Modifier.width(8.dp))
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                                Canvas(modifier = Modifier.size(12.dp)) {
+                                    val w = size.width
+                                    val h = size.height
+                                    val stroke = 1.5.dp.toPx()
+                                    drawLine(color = DeepPlum, start = Offset(0f, 0f), end = Offset(w, h / 2), strokeWidth = stroke, cap = StrokeCap.Round)
+                                    drawLine(color = DeepPlum, start = Offset(w, h / 2), end = Offset(0f, h), strokeWidth = stroke, cap = StrokeCap.Round)
+                                }
+                            }
 
-                    HorizontalDivider(color = CardBorder, thickness = 1.dp)
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    // Batch 2
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = uiState.batch2Title,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = DarkMaroonText
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = uiState.batch2Time,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = DeepPlum
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = uiState.batch2Details,
-                                fontSize = 12.sp,
-                                color = MutedBodyText
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = uiState.batch2Schedule,
-                                fontSize = 11.sp,
-                                color = MutedBodyText
-                            )
-                        }
-
-                        Canvas(modifier = Modifier.size(12.dp)) {
-                            val w = size.width
-                            val h = size.height
-                            val stroke = 1.5.dp.toPx()
-                            drawLine(color = DeepPlum, start = Offset(0f, 0f), end = Offset(w, h / 2), strokeWidth = stroke, cap = StrokeCap.Round)
-                            drawLine(color = DeepPlum, start = Offset(w, h / 2), end = Offset(0f, h), strokeWidth = stroke, cap = StrokeCap.Round)
+                            if (index < uiState.teachingBatches.lastIndex) {
+                                Spacer(modifier = Modifier.height(14.dp))
+                                HorizontalDivider(color = CardBorder, thickness = 1.dp)
+                                Spacer(modifier = Modifier.height(14.dp))
+                            }
                         }
                     }
                 }

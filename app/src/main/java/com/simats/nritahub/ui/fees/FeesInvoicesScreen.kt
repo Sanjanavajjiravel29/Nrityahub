@@ -184,11 +184,28 @@ fun FeesInvoicesContent(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // Top Status Card (Paid Status Banner)
+                    // Top Status Card (Dynamic Paid / Partially Paid / Pending / Overdue)
+                    val isFullyPaid = uiState.hasPaidFee && !uiState.hasOutstandingFee
+                    val statusBg = when {
+                        isFullyPaid -> Color(0xFFE8F5E9)
+                        uiState.hasOutstandingFee -> Color(0xFFFFEBEE)
+                        else -> SoftLavenderBadge
+                    }
+                    val statusBorder = when {
+                        isFullyPaid -> Color(0xFFC8E6C9)
+                        uiState.hasOutstandingFee -> Color(0xFFFFCDD2)
+                        else -> CardBorder
+                    }
+                    val statusFg = when {
+                        isFullyPaid -> Color(0xFF2E7D32)
+                        uiState.hasOutstandingFee -> Color(0xFFC62828)
+                        else -> DeepPlum
+                    }
+
                     Card(
                         shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9)),
-                        border = BorderStroke(1.dp, Color(0xFFC8E6C9)),
+                        colors = CardDefaults.cardColors(containerColor = statusBg),
+                        border = BorderStroke(1.dp, statusBorder),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -198,62 +215,45 @@ fun FeesInvoicesContent(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
                                 Box(
                                     modifier = Modifier
                                         .size(32.dp)
                                         .clip(CircleShape)
-                                        .background(Color(0xFF2E7D32)),
+                                        .background(statusFg),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Canvas(modifier = Modifier.size(16.dp)) {
-                                        val w = size.width
-                                        val h = size.height
-                                        drawPath(
-                                            path = Path().apply {
-                                                moveTo(0f, h * 0.5f)
-                                                lineTo(w * 0.35f, h * 0.85f)
-                                                lineTo(w, h * 0.2f)
-                                            },
-                                            color = Color.White,
-                                            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
-                                        )
-                                    }
+                                    Text(
+                                        text = if (isFullyPaid) "✓" else "₹",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp
+                                    )
                                 }
 
                                 Spacer(modifier = Modifier.width(12.dp))
 
                                 Column {
                                     Text(
-                                        text = "Fee Status",
+                                        text = "Fee Status · ${uiState.currentPeriodLabel}",
                                         fontSize = 11.sp,
-                                        color = Color(0xFF2E7D32)
+                                        color = statusFg
                                     )
                                     Text(
-                                        text = "Paid",
+                                        text = uiState.feeStatusLabel,
                                         fontSize = 18.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF2E7D32)
+                                        color = statusFg
                                     )
                                     Text(
-                                        text = "Your fee has been successfully paid.",
+                                        text = uiState.feeStatusSubtitle,
                                         fontSize = 12.sp,
-                                        color = Color(0xFF2E7D32)
+                                        color = statusFg
                                     )
                                 }
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .background(Color.White, shape = RoundedCornerShape(12.dp))
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = "Invoice Available",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF2E7D32)
-                                )
                             }
                         }
                     }
@@ -281,7 +281,7 @@ fun FeesInvoicesContent(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = "AS",
+                                        text = uiState.studentInitials,
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = DeepPlum
@@ -330,10 +330,103 @@ fun FeesInvoicesContent(
                                     Text(text = uiState.feePeriod, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = DarkMaroonText)
                                 }
 
-                                Column {
-                                    Text(text = "Payment Date", fontSize = 11.sp, color = MutedBodyText)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(text = "Due / Payment Date", fontSize = 11.sp, color = MutedBodyText)
                                     Spacer(modifier = Modifier.height(2.dp))
-                                    Text(text = uiState.paymentDate, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = DarkMaroonText)
+                                    Text(text = uiState.paymentDate, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = DarkMaroonText)
+                                }
+                            }
+
+                            if (uiState.currentMonthInvoices.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(14.dp))
+                                HorizontalDivider(color = CardBorder, thickness = 1.dp)
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Text(
+                                    text = "${uiState.currentPeriodLabel} Invoices (${uiState.currentMonthInvoices.size})",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = DeepPlum
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                uiState.currentMonthInvoices.forEach { inv ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 4.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = inv.title + (inv.batchName?.let { " · $it" } ?: ""),
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = DarkMaroonText
+                                            )
+                                            Text(
+                                                text = "Due ${inv.dueDate} · NH${inv.id.toString().padStart(4, '0')}",
+                                                fontSize = 11.sp,
+                                                color = MutedBodyText
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Column(horizontalAlignment = Alignment.End) {
+                                            Text(
+                                                text = inv.amountText,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = DarkMaroonText
+                                            )
+                                            Text(
+                                                text = inv.status,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (inv.isPaid) Color(0xFF2E7D32) else Color(0xFFC62828)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (uiState.pastInvoices.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(14.dp))
+                                HorizontalDivider(color = CardBorder, thickness = 1.dp)
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Text(
+                                    text = "Previous Payment History (${uiState.pastInvoices.size})",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MutedBodyText
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                uiState.pastInvoices.forEach { past ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 3.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = past.title,
+                                                fontSize = 12.sp,
+                                                color = DarkMaroonText
+                                            )
+                                            Text(
+                                                text = "${past.periodLabel} · ${past.dueDate}",
+                                                fontSize = 10.sp,
+                                                color = MutedBodyText
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = "${past.amountText} (${past.status})",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (past.isPaid) Color(0xFF2E7D32) else Color(0xFFC62828)
+                                        )
+                                    }
                                 }
                             }
 
@@ -621,10 +714,10 @@ fun FeesInvoicesContent(
                                         .padding(horizontal = 12.dp, vertical = 4.dp)
                                 ) {
                                     Text(
-                                        text = "Not Paid",
+                                        text = uiState.feeStatusLabel,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFFC62828)
+                                        color = if (uiState.hasOutstandingFee) Color(0xFFC62828) else Color(0xFF2E7D32)
                                     )
                                 }
                             }

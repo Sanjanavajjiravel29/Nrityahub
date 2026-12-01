@@ -16,7 +16,7 @@ data class SubmitAssignmentUiState(
     val headerNumber: String = "13",
     val title: String = "Share your practice",
     val badgeText: String = "STEADY STEPS · DUE 9 OCT",
-    val subtitle: String = "Let Meera see what you've been working on. This is a space for learning, not comparison.",
+    val subtitle: String = "Let your instructor see what you've been working on. This is a space for learning, not comparison.",
     val isFileAttached: Boolean = false,
     val attachedFileName: String = "",
     val attachedFileDetails: String = "",
@@ -42,6 +42,7 @@ data class SubmitAssignmentUiState(
     val uploadProgressText: String? = null,
 
     // Submission Status & Instructor Review
+    val selectedSubmissionId: Int? = null,
     val submissionStatus: String? = null, // e.g. "Pending", "Reviewed"
     val reviewerName: String? = null,
     val reviewedFeedback: String? = null,
@@ -53,6 +54,7 @@ data class SubmitAssignmentUiState(
     // AI Movement Analysis
     val aiAnalysis: com.simats.nritahub.data.remote.dto.AiMovementAnalysisDto? = null,
     val isAiValidated: Boolean = false,
+    val isRetryingAi: Boolean = false,
     val showAiSnapshotModal: Boolean = false
 ) {
     override fun equals(other: Any?): Boolean {
@@ -87,6 +89,7 @@ data class SubmitAssignmentUiState(
         } else if (other.selectedFileBytes != null) return false
         if (selectedFileMimeType != other.selectedFileMimeType) return false
         if (submissionStatus != other.submissionStatus) return false
+        if (selectedSubmissionId != other.selectedSubmissionId) return false
         if (reviewerName != other.reviewerName) return false
         if (reviewedFeedback != other.reviewedFeedback) return false
         if (reviewedNextStep != other.reviewedNextStep) return false
@@ -95,6 +98,7 @@ data class SubmitAssignmentUiState(
         if (hasReview != other.hasReview) return false
         if (aiAnalysis != other.aiAnalysis) return false
         if (isAiValidated != other.isAiValidated) return false
+        if (isRetryingAi != other.isRetryingAi) return false
         if (showAiSnapshotModal != other.showAiSnapshotModal) return false
 
         return true
@@ -124,6 +128,7 @@ data class SubmitAssignmentUiState(
         result = 31 * result + (selectedFileBytes?.contentHashCode() ?: 0)
         result = 31 * result + (selectedFileMimeType?.hashCode() ?: 0)
         result = 31 * result + (submissionStatus?.hashCode() ?: 0)
+        result = 31 * result + (selectedSubmissionId ?: 0)
         result = 31 * result + (reviewerName?.hashCode() ?: 0)
         result = 31 * result + (reviewedFeedback?.hashCode() ?: 0)
         result = 31 * result + (reviewedNextStep?.hashCode() ?: 0)
@@ -132,6 +137,7 @@ data class SubmitAssignmentUiState(
         result = 31 * result + hasReview.hashCode()
         result = 31 * result + (aiAnalysis?.hashCode() ?: 0)
         result = 31 * result + isAiValidated.hashCode()
+        result = 31 * result + isRetryingAi.hashCode()
         result = 31 * result + showAiSnapshotModal.hashCode()
         return result
     }

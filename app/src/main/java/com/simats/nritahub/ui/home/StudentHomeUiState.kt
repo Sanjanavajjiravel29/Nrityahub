@@ -7,30 +7,45 @@ enum class HomeTab {
 sealed interface StudentHomeNavigationEvent {
     data object None : StudentHomeNavigationEvent
     data object ViewClassDetails : StudentHomeNavigationEvent
-    data object OpenSadhana : StudentHomeNavigationEvent
+    data class OpenSadhana(val homeworkId: Int?) : StudentHomeNavigationEvent
     data object ExploreEvents : StudentHomeNavigationEvent
     data object NotificationsClicked : StudentHomeNavigationEvent
 }
 
+data class StudentScheduleCardItem(
+    val batchName: String,
+    val classDaysText: String,
+    val timingText: String,
+    val studioText: String,
+    val instructorText: String
+)
+
 data class StudentHomeUiState(
     val headerNumber: String = "07",
-    val title: String = "Namaste, Ananya",
+    val title: String = "Namaskaram",
     val selectedTab: HomeTab = HomeTab.HOME,
-    val studentInitials: String = "AR",
-    val studentTagline: String = "Bharatanatyam · Foundation F1",
-    val nextClassBadge: String = "NEXT CLASS · TODAY",
-    val nextClassDate: String = "Tue, 6 Oct",
-    val nextClassTitle: String = "Find your rhythm",
-    val nextClassReminderText: String = "Reminder for today's class",
-    val nextClassNoteText: String = "Remember to bring your dance note, water bottle & practice uniform.",
-    val sadhanaTitle: String = "Steady steps, softer landings",
-    val sadhanaSubtitle: String = "Assigned by Meera · 20 min · Due 9 Oct",
-    val attendancePercentage: String = "92%",
-    val attendanceRatio: String = "Attendance · 12/13",
-    val practiceWeeklyScore: String = "4/5",
-    val practiceWeeklyLabel: String = "Practice this week",
-    val instructorFeedback: String = "Meera: \"Your rhythm is settling beautifully. Keep your shoulders relaxed as you practice.\"",
-    val announcementTitle: String = "Autumn recital registrations are open",
-    val announcementBody: String = "Join us on 18 Oct. Your instructor will help you prepare.",
+    val studentInitials: String = "ST",
+    val studentTagline: String = "Loading batch details...",
+    val nextClassBadge: String = "CLASS SCHEDULE",
+    val nextClassDate: String = "",
+    val nextClassTitle: String = "Loading class schedule...",
+    val nextClassReminderText: String = "",
+    val nextClassNoteText: String = "",
+    val scheduleCards: List<StudentScheduleCardItem> = emptyList(),
+    val scheduleEmptyMessage: String = "Checking enrolled batch schedule...",
+    val feeSummaryText: String = "Loading fee summary...",
+    val attendanceSummaryText: String = "Loading attendance...",
+    val sadhanaHomeworkId: Int? = null,
+    val sadhanaTitle: String = "No practice tasks assigned yet.",
+    val sadhanaSubtitle: String = "Your instructor's assigned practice will appear here.",
+    val sadhanaStatus: String? = null,
+    val isSadhanaLoading: Boolean = false,
+    val attendancePercentage: String = "--",
+    val attendanceRatio: String = "No classes yet",
+    val practiceWeeklyScore: String = "0/0",
+    val practiceWeeklyLabel: String = "Practice completed",
+    val instructorFeedback: String = "No instructor feedback yet. Submit your practice video to receive guidance.",
+    val upcomingEventsHeading: String = "UPCOMING EVENTS",
+    val upcomingEventsDescription: String = "Stay updated with upcoming academy programmes, performances, workshops and registrations.",
     val navigationEvent: StudentHomeNavigationEvent = StudentHomeNavigationEvent.None
 )

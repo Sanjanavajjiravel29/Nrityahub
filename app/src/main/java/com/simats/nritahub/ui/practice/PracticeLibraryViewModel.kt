@@ -1,28 +1,54 @@
 package com.simats.nritahub.ui.practice
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.simats.nritahub.data.repository.HomeworkRepository
 import com.simats.nritahub.ui.home.HomeTab
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
-class PracticeLibraryViewModel : ViewModel() {
+class PracticeLibraryViewModel(
+    private val homeworkRepository: HomeworkRepository = HomeworkRepository()
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PracticeLibraryUiState())
     val uiState: StateFlow<PracticeLibraryUiState> = _uiState.asStateFlow()
 
-    fun toggleCheckItem(index: Int) {
-        _uiState.update { currentState ->
-            val updated = currentState.evaluationChecklist.mapIndexed { i, item ->
-                if (i == index) item.copy(isChecked = !item.isChecked) else item
+    init {
+        loadDailySadhana()
+    }
+
+    fun loadDailySadhana() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            val result = homeworkRepository.listHomework()
+            result.onSuccess { response ->
+                val items = mapHomeworkListToDailySadhana(response.homework)
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        errorMessage = null,
+                        assignedItems = items
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        errorMessage = error.localizedMessage ?: "Failed to load assigned practice."
+                    )
+                }
             }
-            currentState.copy(evaluationChecklist = updated)
         }
     }
 
-    fun onUploadHomeworkClicked() {
-        _uiState.update { it.copy(navigationEvent = PracticeLibraryNavigationEvent.UploadHomeworkVideo) }
+    fun onAssignmentClicked(homeworkId: Int) {
+        _uiState.update {
+            it.copy(navigationEvent = PracticeLibraryNavigationEvent.OpenAssignment(homeworkId))
+        }
     }
 
     fun onTabSelected(tab: HomeTab) {
@@ -31,10 +57,6 @@ class PracticeLibraryViewModel : ViewModel() {
         } else {
             _uiState.update { it.copy(selectedTab = tab) }
         }
-    }
-
-    fun onReferenceClicked() {
-        _uiState.update { it.copy(navigationEvent = PracticeLibraryNavigationEvent.OpenReference) }
     }
 
     fun onNavigationHandled() {

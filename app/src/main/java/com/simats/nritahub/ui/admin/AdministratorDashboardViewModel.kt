@@ -10,6 +10,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+internal fun resolveAdminAttentionEvent(actionType: String): AdministratorDashboardNavigationEvent {
+    return when (actionType) {
+        "add_announcement", "announcement" -> AdministratorDashboardNavigationEvent.PublishProgramClicked
+        "nav_schedule", "schedule" -> AdministratorDashboardNavigationEvent.TimetableClicked
+        else -> AdministratorDashboardNavigationEvent.AttentionItemClicked(actionType)
+    }
+}
+
 class AdministratorDashboardViewModel(
     private val adminRepository: AdminRepository = AdminRepository()
 ) : ViewModel() {
@@ -34,18 +42,25 @@ class AdministratorDashboardViewModel(
                         current.copy(
                             isLoading = false,
                             errorMessage = null,
-                            overviewBadge = stats.overviewBadge ?: current.overviewBadge,
                             enrolledStudentsCount = stats.enrolledStudentsCount ?: current.enrolledStudentsCount,
+                            batchEnrollmentsCount = stats.batchEnrollmentsCount ?: current.batchEnrollmentsCount,
+                            activeInstructorsCount = stats.activeInstructorsCount ?: current.activeInstructorsCount,
                             activeStaffCount = stats.activeStaffCount ?: current.activeStaffCount,
                             activeBatchesCount = stats.activeBatchesCount ?: current.activeBatchesCount,
-                            calculatedSalaryTotal = stats.calculatedSalaryTotal ?: current.calculatedSalaryTotal,
+                            calculatedSalaryTotal = formatRupeeDisplay(stats.calculatedSalaryTotal, null)
+                                .ifBlank { current.calculatedSalaryTotal },
+                            payrollPeriodLabel = stats.periodLabel?.takeIf { it.isNotBlank() } ?: current.payrollPeriodLabel,
                             feeCollectionTitle = fee?.title ?: current.feeCollectionTitle,
                             feePercentageText = fee?.feePercentageText ?: current.feePercentageText,
-                            totalCollectedAmount = fee?.totalCollectedAmount ?: current.totalCollectedAmount,
-                            totalBilledText = fee?.totalBilledText ?: current.totalBilledText,
-                            collectionProgress = fee?.collectionProgress ?: current.collectionProgress,
-                            pendingAmountText = fee?.pendingAmountText ?: current.pendingAmountText,
-                            overdueAmountText = fee?.overdueAmountText ?: current.overdueAmountText,
+                            totalCollectedAmount = formatRupeeDisplay(fee?.totalCollectedAmount)
+                                .ifBlank { current.totalCollectedAmount },
+                            totalBilledText = formatRupeeDisplay(fee?.totalBilledText)
+                                .ifBlank { current.totalBilledText },
+                            collectionProgress = (fee?.collectionProgress ?: current.collectionProgress).coerceIn(0f, 1f),
+                            pendingAmountText = formatRupeeDisplay(fee?.pendingAmountText)
+                                .ifBlank { current.pendingAmountText },
+                            overdueAmountText = formatRupeeDisplay(fee?.overdueAmountText)
+                                .ifBlank { current.overdueAmountText },
                             recitalNotice = stats.recitalNotice ?: current.recitalNotice
                         )
                     }
@@ -75,11 +90,7 @@ class AdministratorDashboardViewModel(
     }
 
     fun onAttentionItemClicked(actionType: String) {
-        _uiState.update { it.copy(navigationEvent = AdministratorDashboardNavigationEvent.AttentionItemClicked(actionType)) }
-    }
-
-    fun onNotificationsClicked() {
-        _uiState.update { it.copy(navigationEvent = AdministratorDashboardNavigationEvent.NotificationsClicked) }
+        _uiState.update { it.copy(navigationEvent = resolveAdminAttentionEvent(actionType)) }
     }
 
     fun onBackClicked() {

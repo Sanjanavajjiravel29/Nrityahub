@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -47,6 +48,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -63,7 +65,7 @@ import com.simats.nritahub.ui.theme.SoftLavenderBadge
 @Composable
 fun AdministratorDashboardScreen(
     viewModel: AdministratorDashboardViewModel = remember { AdministratorDashboardViewModel() },
-    onNavigateToNotifications: () -> Unit = {},
+    onNavigateToPrograms: () -> Unit = {},
     onNavigateToFees: () -> Unit = {},
     onNavigateToSchedule: () -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
@@ -72,6 +74,10 @@ fun AdministratorDashboardScreen(
     onNavigateToReferenceLibrary: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
+
+    LaunchedEffect(Unit) {
+        viewModel.fetchDashboardStats()
+    }
 
     LaunchedEffect(uiState.navigationEvent) {
         when (val event = uiState.navigationEvent) {
@@ -83,19 +89,23 @@ fun AdministratorDashboardScreen(
                 onNavigateToBatches()
                 viewModel.onNavigationHandled()
             }
-            AdministratorDashboardNavigationEvent.NotificationsClicked -> {
-                onNavigateToNotifications()
+            AdministratorDashboardNavigationEvent.PublishProgramClicked -> {
+                onNavigateToPrograms()
+                viewModel.onNavigationHandled()
+            }
+            AdministratorDashboardNavigationEvent.TimetableClicked -> {
+                onNavigateToSchedule()
                 viewModel.onNavigationHandled()
             }
             is AdministratorDashboardNavigationEvent.AttentionItemClicked -> {
                 when (event.actionType) {
                     "reference_library", "nav_references" -> onNavigateToReferenceLibrary()
-                    "credentials", "nav_page_30", "create_student", "create_staff", "manage_rosters" -> onNavigateToBatches()
-                    "nav_page_31", "calculate_salary", "overdue_fees" -> onNavigateToFees()
+                    "credentials", "nav_page_30", "batches", "create_student", "create_staff", "manage_rosters" -> onNavigateToBatches()
+                    "nav_page_31", "fees", "calculate_salary", "overdue_fees" -> onNavigateToFees()
                     "nav_page_32", "admin_profile" -> onNavigateToProfile()
-                    "nav_schedule" -> onNavigateToSchedule()
+                    "nav_schedule", "schedule" -> onNavigateToSchedule()
                     "attendance" -> onNavigateToAttendance()
-                    "add_announcement" -> onNavigateToNotifications()
+                    "add_announcement", "announcement" -> onNavigateToPrograms()
                     else -> {}
                 }
                 viewModel.onNavigationHandled()
@@ -111,17 +121,16 @@ fun AdministratorDashboardScreen(
         uiState = uiState,
         onTabSelect = { tab ->
             when (tab) {
+                AdminTab.OVERVIEW -> viewModel.onTabSelected(tab)
                 AdminTab.BATCHES -> onNavigateToBatches()
                 AdminTab.FEES -> onNavigateToFees()
                 AdminTab.PROFILE -> onNavigateToProfile()
-                else -> viewModel.onTabSelected(tab)
             }
         },
         onManageCollectionsClick = viewModel::onManageCollectionsClicked,
         onManageSchedulesClick = viewModel::onManageSchedulesClicked,
         onAttentionItemClick = viewModel::onAttentionItemClicked,
-        onNotificationsClick = viewModel::onNotificationsClicked,
-        onRetryClick = viewModel::fetchDashboardStats
+        onRefreshClick = viewModel::fetchDashboardStats
     )
 }
 
@@ -132,49 +141,15 @@ fun AdministratorDashboardContent(
     onManageCollectionsClick: () -> Unit,
     onManageSchedulesClick: () -> Unit,
     onAttentionItemClick: (String) -> Unit,
-    onNotificationsClick: () -> Unit,
-    onRetryClick: () -> Unit = {}
+    onRefreshClick: () -> Unit = {}
 ) {
     Scaffold(
         containerColor = CreamBackground,
         bottomBar = {
-            // Bottom 4-Tab Navigation Bar (Admin)
-            Card(
-                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-                colors = CardDefaults.cardColors(containerColor = CardBackground),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                border = BorderStroke(1.dp, CardBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 10.dp, horizontal = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceAround,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    AdminTab.entries.forEach { tab ->
-                        val isSelected = uiState.selectedTab == tab
-                        val contentColor = if (isSelected) DeepPlum else MutedBodyText
-
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable { onTabSelect(tab) }
-                        ) {
-                            AdminTabIcon(tab = tab, color = contentColor)
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = tab.name.lowercase().replaceFirstChar { it.uppercase() },
-                                fontSize = 11.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                color = contentColor
-                            )
-                        }
-                    }
-                }
-            }
+            AdminBottomNavigationBar(
+                selectedTab = uiState.selectedTab,
+                onTabSelect = onTabSelect
+            )
         }
     ) { innerPadding ->
         Column(
@@ -182,47 +157,53 @@ fun AdministratorDashboardContent(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp)
+                .padding(horizontal = 20.dp, vertical = 14.dp)
         ) {
-            // Main Greeting Title
-            Text(
-                text = uiState.title,
-                fontFamily = FontFamily.Serif,
-                fontSize = 32.sp,
-                color = DarkMaroonText
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Academy Name & Date Subhead Row
+            // Academy Overview Header (consistent typography, no squeezed badge or "Admin Control Panel")
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Top
             ) {
-                Text(
-                    text = uiState.academyAndDateText,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MediumMaroonText
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = uiState.title,
+                        style = adminTextStyle(
+                            fontSize = 28.sp,
+                            lineHeight = 34.sp,
+                            color = DarkMaroonText,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Serif
+                        )
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = uiState.academyAndDateText,
+                        style = adminTextStyle(
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                            color = MediumMaroonText,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    )
+                }
 
-                Box(
-                    modifier = Modifier
-                        .background(SoftLavenderBadge, shape = RoundedCornerShape(12.dp))
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                Spacer(modifier = Modifier.width(8.dp))
+
+                IconButton(
+                    onClick = onRefreshClick,
+                    modifier = Modifier.size(34.dp)
                 ) {
                     Text(
-                        text = uiState.overviewBadge,
-                        fontSize = 9.sp,
+                        text = "↻",
+                        fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp,
                         color = DeepPlum
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             if (uiState.isLoading) {
                 LinearProgressIndicator(
@@ -251,78 +232,64 @@ fun AdministratorDashboardContent(
                     ) {
                         Text(
                             text = uiState.errorMessage,
-                            color = Color(0xFFB71C1C),
-                            fontSize = 12.sp,
+                            style = adminTextStyle(
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                color = Color(0xFFB71C1C)
+                            ),
                             modifier = Modifier.weight(1f)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "Retry",
-                            color = DeepPlum,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            modifier = Modifier.clickable { onRetryClick() }
+                            style = adminTextStyle(
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                color = DeepPlum,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            modifier = Modifier.clickable { onRefreshClick() }
                         )
                     }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
-            // Summary Stats Grid (2x2 Grid)
+            // Summary Stats Grid (2x2 uniform cards)
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                val enrollmentSubtitle = if (uiState.batchEnrollmentsCount != "--") {
+                    "${uiState.batchEnrollmentsCount} batch enrollments"
+                } else {
+                    "Active accounts"
+                }
+                val staffSubtitle = if (uiState.activeInstructorsCount != "--") {
+                    "${uiState.activeInstructorsCount} instructors"
+                } else {
+                    "Active staff"
+                }
+
                 // Row 1
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Card(
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = CardBackground),
-                        border = BorderStroke(1.dp, CardBorder),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                text = uiState.enrolledStudentsCount,
-                                fontFamily = FontFamily.Serif,
-                                fontSize = 28.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = DarkMaroonText
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Enrolled students",
-                                fontSize = 11.sp,
-                                color = MutedBodyText
-                            )
-                        }
-                    }
-
-                    Card(
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = CardBackground),
-                        border = BorderStroke(1.dp, CardBorder),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                text = uiState.activeBatchesCount,
-                                fontFamily = FontFamily.Serif,
-                                fontSize = 28.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = DarkMaroonText
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Active batches",
-                                fontSize = 11.sp,
-                                color = MutedBodyText
-                            )
-                        }
-                    }
+                    DashboardStatCard(
+                        value = uiState.enrolledStudentsCount,
+                        label = "Enrolled students",
+                        helper = enrollmentSubtitle,
+                        modifier = Modifier.weight(1f),
+                        onClick = { onAttentionItemClick("nav_page_30") }
+                    )
+                    DashboardStatCard(
+                        value = uiState.activeBatchesCount,
+                        label = "Active batches",
+                        helper = "Academy timetable",
+                        modifier = Modifier.weight(1f),
+                        onClick = onManageSchedulesClick
+                    )
                 }
 
                 // Row 2
@@ -330,57 +297,26 @@ fun AdministratorDashboardContent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Card(
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = CardBackground),
-                        border = BorderStroke(1.dp, CardBorder),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                text = uiState.activeStaffCount,
-                                fontFamily = FontFamily.Serif,
-                                fontSize = 28.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = DarkMaroonText
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Active staff / instructors",
-                                fontSize = 11.sp,
-                                color = MutedBodyText
-                            )
-                        }
-                    }
-
-                    Card(
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = CardBackground),
-                        border = BorderStroke(1.dp, CardBorder),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                text = uiState.calculatedSalaryTotal,
-                                fontFamily = FontFamily.Serif,
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = DarkMaroonText
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Staff salary calculation",
-                                fontSize = 11.sp,
-                                color = MutedBodyText
-                            )
-                        }
-                    }
+                    DashboardStatCard(
+                        value = uiState.activeStaffCount,
+                        label = "Active staff",
+                        helper = staffSubtitle,
+                        modifier = Modifier.weight(1f),
+                        onClick = { onAttentionItemClick("nav_page_30") }
+                    )
+                    DashboardStatCard(
+                        value = uiState.calculatedSalaryTotal,
+                        label = "Staff salary payroll",
+                        helper = "${uiState.payrollPeriodLabel} · Instructor payroll",
+                        modifier = Modifier.weight(1f),
+                        onClick = onManageCollectionsClick
+                    )
                 }
             }
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            // "October fee collection" Card
+            // Fee Collection Summary Card
             Card(
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = SoftLavenderBadge),
@@ -389,7 +325,7 @@ fun AdministratorDashboardContent(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(20.dp)
+                        .padding(18.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -398,16 +334,25 @@ fun AdministratorDashboardContent(
                     ) {
                         Text(
                             text = uiState.feeCollectionTitle,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = DarkMaroonText
+                            style = adminTextStyle(
+                                fontSize = 14.sp,
+                                lineHeight = 19.sp,
+                                color = DarkMaroonText,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            modifier = Modifier.weight(1f)
                         )
-
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = uiState.feePercentageText,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = DeepPlum
+                            style = adminTextStyle(
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                color = DeepPlum,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
 
@@ -415,21 +360,27 @@ fun AdministratorDashboardContent(
 
                     Text(
                         text = uiState.totalCollectedAmount,
-                        fontFamily = FontFamily.Serif,
-                        fontSize = 32.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = DarkMaroonText
+                        style = adminTextStyle(
+                            fontSize = 28.sp,
+                            lineHeight = 34.sp,
+                            color = DarkMaroonText,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.SansSerif
+                        )
                     )
 
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
 
                     Text(
                         text = uiState.totalBilledText,
-                        fontSize = 12.sp,
-                        color = MutedBodyText
+                        style = adminTextStyle(
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            color = MutedBodyText
+                        )
                     )
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
                     // Progress Bar
                     Box(
@@ -457,16 +408,25 @@ fun AdministratorDashboardContent(
                     ) {
                         Text(
                             text = uiState.pendingAmountText,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = DarkMaroonText
+                            style = adminTextStyle(
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                color = DarkMaroonText,
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            modifier = Modifier.weight(1f)
                         )
-
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = uiState.overdueAmountText,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF944242)
+                            style = adminTextStyle(
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                color = Color(0xFF944242),
+                                fontWeight = FontWeight.Bold
+                            ),
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
 
@@ -478,9 +438,12 @@ fun AdministratorDashboardContent(
                     ) {
                         Text(
                             text = "Manage collections",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = DeepPlum
+                            style = adminTextStyle(
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp,
+                                color = DeepPlum,
+                                fontWeight = FontWeight.Bold
+                            )
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Canvas(modifier = Modifier.size(12.dp)) {
@@ -497,12 +460,16 @@ fun AdministratorDashboardContent(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // "Needs your attention" Section
+            // Quick Controls Section
             Text(
                 text = uiState.attentionTitle,
-                fontFamily = FontFamily.Serif,
-                fontSize = 22.sp,
-                color = DarkMaroonText
+                style = adminTextStyle(
+                    fontSize = 20.sp,
+                    lineHeight = 26.sp,
+                    color = DarkMaroonText,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Serif
+                )
             )
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -519,24 +486,32 @@ fun AdministratorDashboardContent(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { onAttentionItemClick(item.actionType) }
-                                .padding(16.dp),
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = item.title,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = DarkMaroonText
+                                    style = adminTextStyle(
+                                        fontSize = 14.sp,
+                                        lineHeight = 19.sp,
+                                        color = DarkMaroonText,
+                                        fontWeight = FontWeight.Bold
+                                    )
                                 )
-                                Spacer(modifier = Modifier.height(2.dp))
+                                Spacer(modifier = Modifier.height(3.dp))
                                 Text(
                                     text = item.subtitle,
-                                    fontSize = 12.sp,
-                                    color = MutedBodyText
+                                    style = adminTextStyle(
+                                        fontSize = 12.sp,
+                                        lineHeight = 16.sp,
+                                        color = MutedBodyText
+                                    )
                                 )
                             }
+
+                            Spacer(modifier = Modifier.width(12.dp))
 
                             Canvas(modifier = Modifier.size(12.dp)) {
                                 val w = size.width
@@ -578,10 +553,13 @@ fun AdministratorDashboardContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Manage batches & schedules",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = DeepPlum
+                        text = "Manage batches & rosters",
+                        style = adminTextStyle(
+                            fontSize = 14.sp,
+                            lineHeight = 18.sp,
+                            color = DeepPlum,
+                            fontWeight = FontWeight.Bold
+                        )
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Canvas(modifier = Modifier.size(14.dp)) {
@@ -607,11 +585,13 @@ fun AdministratorDashboardContent(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Recital Notice Box
+            // Latest Program Notice Box (clickable to manage/publish programs)
             Card(
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = SoftLavenderBadge),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onAttentionItemClick("add_announcement") }
             ) {
                 Row(
                     modifier = Modifier
@@ -648,14 +628,76 @@ fun AdministratorDashboardContent(
 
                     Text(
                         text = uiState.recitalNotice,
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp,
-                        color = DeepPlum
+                        style = adminTextStyle(
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            color = DeepPlum,
+                            fontWeight = FontWeight.Medium
+                        ),
+                        modifier = Modifier.weight(1f)
                     )
                 }
             }
 
             Spacer(modifier = Modifier.height(20.dp))
+        }
+    }
+}
+
+@Composable
+private fun DashboardStatCard(
+    value: String,
+    label: String,
+    helper: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit = {}
+) {
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = CardBackground),
+        border = BorderStroke(1.dp, CardBorder),
+        modifier = modifier
+            .defaultMinSize(minHeight = 104.dp)
+            .clickable { onClick() }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = value,
+                style = adminTextStyle(
+                    fontSize = 23.sp,
+                    lineHeight = 28.sp,
+                    color = DarkMaroonText,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.SansSerif
+                ),
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = label,
+                style = adminTextStyle(
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    color = DarkMaroonText,
+                    fontWeight = FontWeight.SemiBold
+                )
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = helper,
+                style = adminTextStyle(
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    color = MutedBodyText
+                )
+            )
         }
     }
 }
@@ -681,8 +723,8 @@ fun AdminTabIcon(tab: AdminTab, color: Color) {
                 drawPath(
                     path = Path().apply {
                         addRoundRect(
-                            androidx.compose.ui.geometry.RoundRect(
-                                rect = androidx.compose.ui.geometry.Rect(0f, h * 0.15f, w, h * 0.85f),
+                            RoundRect(
+                                rect = Rect(0f, h * 0.15f, w, h * 0.85f),
                                 cornerRadius = CornerRadius(4f, 4f)
                             )
                         )
@@ -707,8 +749,7 @@ fun AdministratorDashboardScreenPreview() {
             onTabSelect = {},
             onManageCollectionsClick = {},
             onManageSchedulesClick = {},
-            onAttentionItemClick = {},
-            onNotificationsClick = {}
+            onAttentionItemClick = {}
         )
     }
 }

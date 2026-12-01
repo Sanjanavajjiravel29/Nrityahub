@@ -6,6 +6,8 @@ import com.simats.nritahub.data.remote.api.FeeApiService
 import com.simats.nritahub.data.remote.dto.CreateFeeRequest
 import com.simats.nritahub.data.remote.dto.FeeRecordDto
 import com.simats.nritahub.data.remote.dto.FeesListResponse
+import com.simats.nritahub.data.remote.dto.GenerateMonthlyCycleRequest
+import com.simats.nritahub.data.remote.dto.GenerateMonthlyCycleResponse
 import com.simats.nritahub.data.remote.dto.GenericApiResponse
 import com.simats.nritahub.data.remote.dto.UpdateFeeStatusRequest
 import java.io.IOException
@@ -24,10 +26,17 @@ class FeeRepository(
     suspend fun listFees(
         type: String? = null,
         userId: Int? = null,
-        status: String? = null
+        status: String? = null,
+        period: String? = null
     ): Result<FeesListResponse> {
         return try {
-            val response = feeApiService.listFees(type = type, recordType = type, userId = userId, status = status)
+            val response = feeApiService.listFees(
+                type = type,
+                recordType = type,
+                userId = userId,
+                status = status,
+                period = period
+            )
             if (response.isSuccessful) {
                 val body = response.body()
                 if (body != null && body.success) {
@@ -123,6 +132,31 @@ class FeeRepository(
             Result.failure(Exception("Network error: ${e.localizedMessage ?: "Failed to communicate with server."}"))
         } catch (e: Exception) {
             Result.failure(Exception("An unexpected error occurred: ${e.localizedMessage ?: "Please try again."}"))
+        }
+    }
+
+    /**
+     * Generates/synchronizes monthly fee & salary records for a billing period (Admin only).
+     */
+    suspend fun generateMonthlyCycle(billingPeriod: String? = null): Result<GenerateMonthlyCycleResponse> {
+        return try {
+            val response = feeApiService.generateMonthlyCycle(
+                GenerateMonthlyCycleRequest(billingPeriod = billingPeriod, includeSalary = true)
+            )
+            if (response.isSuccessful) {
+                val body = response.body()
+                if (body != null && body.success) {
+                    Result.success(body)
+                } else {
+                    Result.failure(Exception(body?.message ?: "Failed to generate monthly financial cycle."))
+                }
+            } else {
+                val errorMsg = parseErrorMessage(response.errorBody()?.string())
+                    ?: "Failed to generate monthly cycle (HTTP ${response.code()})."
+                Result.failure(Exception(errorMsg))
+            }
+        } catch (e: Exception) {
+            Result.failure(Exception(e.localizedMessage ?: "Failed to generate monthly financial cycle."))
         }
     }
 

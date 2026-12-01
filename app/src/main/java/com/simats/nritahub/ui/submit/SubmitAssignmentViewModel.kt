@@ -8,12 +8,37 @@ import androidx.lifecycle.viewModelScope
 import com.simats.nritahub.data.remote.dto.HomeworkItemDto
 import com.simats.nritahub.data.repository.HomeworkRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private val EXCLUDED_STUDENT_ASSIGNMENT_TITLES = setOf(
+    "tatta adavu posture & rhythm",
+    "tattadavu 1 practice"
+)
+
+/**
+ * Filters the student's assignment list for the Student Practice Library / Select Assignment
+ * screen so only the primary Tattadavu assignment is shown, without altering backend data.
+ */
+internal fun filterStudentPracticeAssignments(
+    assignments: List<HomeworkItemDto>
+): List<HomeworkItemDto> {
+    val tattadavuOnly = assignments.filter {
+        it.title.trim().equals("Tattadavu", ignoreCase = true)
+    }
+    if (tattadavuOnly.isNotEmpty()) {
+        return tattadavuOnly.take(1)
+    }
+    return assignments.filterNot {
+        it.title.trim().lowercase() in EXCLUDED_STUDENT_ASSIGNMENT_TITLES
+    }
+}
 
 class SubmitAssignmentViewModel(
     private val homeworkRepository: HomeworkRepository = HomeworkRepository()
@@ -22,10 +47,22 @@ class SubmitAssignmentViewModel(
     private val _uiState = MutableStateFlow(SubmitAssignmentUiState())
     val uiState: StateFlow<SubmitAssignmentUiState> = _uiState.asStateFlow()
 
+    private var aiPollJob: Job? = null
+
     private var appContentResolver: android.content.ContentResolver? = null
+    private var preferredHomeworkId: Int? = null
 
     init {
         loadAssignedHomework()
+    }
+
+    fun setPreferredHomeworkId(homeworkId: Int?) {
+        if (homeworkId == null) return
+        preferredHomeworkId = homeworkId
+        val match = _uiState.value.homeworkList.find { it.id == homeworkId }
+        if (match != null && _uiState.value.selectedHomeworkId != homeworkId) {
+            selectHomeworkItem(match)
+        }
     }
 
     fun loadAssignedHomework() {
@@ -33,7 +70,7 @@ class SubmitAssignmentViewModel(
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             val result = homeworkRepository.listHomework()
             result.onSuccess { response ->
-                val list = response.homework
+                val list = filterStudentPracticeAssignments(response.homework)
                 if (list.isEmpty()) {
                     _uiState.update {
                         it.copy(
@@ -48,8 +85,8 @@ class SubmitAssignmentViewModel(
                         )
                     }
                 } else {
-                    val currentSelectedId = _uiState.value.selectedHomeworkId
-                    val selectedItem = list.find { it.id == currentSelectedId } ?: list.first()
+                    val targetId = preferredHomeworkId ?: _uiState.value.selectedHomeworkId
+                    val selectedItem = list.find { it.id == targetId } ?: list.first()
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -104,10 +141,13 @@ class SubmitAssignmentViewModel(
 
         // If homework is already submitted, fetch the submission details to display reviews & feedback
         if (item.isSubmitted == true && item.mySubmission != null) {
+            _uiState.update { it.copy(selectedSubmissionId = item.mySubmission.id) }
             fetchSubmissionDetails(item.mySubmission.id)
         } else {
+            aiPollJob?.cancel()
             _uiState.update {
                 it.copy(
+                    selectedSubmissionId = null,
                     isFileAttached = false,
                     attachedFileName = "",
                     attachedFileDetails = "",
@@ -121,19 +161,22 @@ class SubmitAssignmentViewModel(
                     hasReview = false,
                     aiAnalysis = null,
                     isAiValidated = false,
+                    isRetryingAi = false,
                     showAiSnapshotModal = false
                 )
             }
         }
     }
 
-    private fun fetchSubmissionDetails(submissionId: Int) {
+    private fun fetchSubmissionDetails(submissionId: Int, startPolling: Boolean = true) {
         viewModelScope.launch {
             val result = homeworkRepository.getSubmission(submissionId)
             result.onSuccess { response ->
                 val sub = response.submission ?: return@onSuccess
+                val aiStatus = sub.aiAnalysis?.status?.trim()?.uppercase()
                 _uiState.update { current ->
                     current.copy(
+                        selectedSubmissionId = sub.id,
                         submissionStatus = sub.status,
                         reviewerName = sub.reviewerName,
                         reviewedFeedback = sub.feedback,
@@ -146,7 +189,61 @@ class SubmitAssignmentViewModel(
                         attachedFileName = sub.fileName ?: sub.videoUrl ?: current.attachedFileName,
                         attachedFileDetails = sub.fileDetails ?: "Submitted practice recording",
                         aiAnalysis = sub.aiAnalysis,
-                        isAiValidated = sub.aiAnalysis != null && (sub.hasReview == true || sub.status == "Reviewed")
+                        isAiValidated = sub.aiAnalysis != null &&
+                            aiStatus == "COMPLETED" &&
+                            (sub.hasReview == true || sub.status.equals("Reviewed", ignoreCase = true))
+                    )
+                }
+                if (startPolling && (aiStatus == "QUEUED" || aiStatus == "PROCESSING")) {
+                    pollAiAnalysisStatus(submissionId)
+                }
+            }
+        }
+    }
+
+    private fun pollAiAnalysisStatus(submissionId: Int) {
+        aiPollJob?.cancel()
+        aiPollJob = viewModelScope.launch {
+            repeat(5) {
+                delay(3000L)
+                if (_uiState.value.selectedSubmissionId != submissionId) return@launch
+                val res = homeworkRepository.getSubmission(submissionId).getOrNull()?.submission ?: return@repeat
+                val statusUpper = res.aiAnalysis?.status?.trim()?.uppercase()
+                _uiState.update { current ->
+                    if (current.selectedSubmissionId != submissionId) current
+                    else current.copy(
+                        aiAnalysis = res.aiAnalysis,
+                        isAiValidated = res.aiAnalysis != null &&
+                            statusUpper == "COMPLETED" &&
+                            (res.hasReview == true || res.status.equals("Reviewed", ignoreCase = true))
+                    )
+                }
+                if (statusUpper != "QUEUED" && statusUpper != "PROCESSING") {
+                    return@launch
+                }
+            }
+        }
+    }
+
+    fun retryAiAnalysis() {
+        val submissionId = _uiState.value.selectedSubmissionId ?: return
+        if (_uiState.value.isRetryingAi) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isRetryingAi = true, errorMessage = null) }
+            val result = homeworkRepository.retryAiAnalysis(submissionId)
+            result.onSuccess { response ->
+                _uiState.update {
+                    it.copy(
+                        isRetryingAi = false,
+                        aiAnalysis = response.aiAnalysis ?: it.aiAnalysis
+                    )
+                }
+                fetchSubmissionDetails(submissionId, startPolling = true)
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(
+                        isRetryingAi = false,
+                        errorMessage = error.localizedMessage ?: "Failed to retry AI movement analysis."
                     )
                 }
             }

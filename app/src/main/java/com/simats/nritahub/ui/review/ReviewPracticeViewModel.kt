@@ -460,6 +460,10 @@ class ReviewPracticeViewModel(
 
     fun applyAiSuggestionsToChecklist() {
         val ai = _uiState.value.aiAnalysis ?: return
+        if (!ai.status.equals("COMPLETED", ignoreCase = true)) {
+            _uiState.update { it.copy(errorMessage = "AI movement analysis has not completed yet.") }
+            return
+        }
         val currentChecklist = _uiState.value.checklistItems
 
         val updatedChecklist = currentChecklist.map { item ->
@@ -511,6 +515,32 @@ class ReviewPracticeViewModel(
 
     fun onToggleAiSnapshotModal(show: Boolean) {
         _uiState.update { it.copy(showAiSnapshotModal = show) }
+    }
+
+    fun retryAiAnalysis() {
+        val submissionId = _uiState.value.selectedSubmissionId ?: return
+        if (_uiState.value.isRetryingAi) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isRetryingAi = true, errorMessage = null) }
+            val result = homeworkRepository.retryAiAnalysis(submissionId)
+            result.onSuccess { response ->
+                _uiState.update {
+                    it.copy(
+                        isRetryingAi = false,
+                        aiAnalysis = response.aiAnalysis ?: it.aiAnalysis,
+                        successMessage = response.message ?: "AI analysis refreshed."
+                    )
+                }
+                selectSubmission(submissionId)
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(
+                        isRetryingAi = false,
+                        errorMessage = error.localizedMessage ?: "Failed to retry AI movement analysis."
+                    )
+                }
+            }
+        }
     }
 
     fun onNavigationHandled() {

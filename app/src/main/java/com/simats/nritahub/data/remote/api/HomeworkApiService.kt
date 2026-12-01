@@ -3,6 +3,8 @@ package com.simats.nritahub.data.remote.api
 import com.simats.nritahub.data.remote.dto.CreateHomeworkRequest
 import com.simats.nritahub.data.remote.dto.CreateHomeworkResponse
 import com.simats.nritahub.data.remote.dto.HomeworkListResponse
+import com.simats.nritahub.data.remote.dto.RetryAiAnalysisRequest
+import com.simats.nritahub.data.remote.dto.RetryAiAnalysisResponse
 import com.simats.nritahub.data.remote.dto.ReviewSubmissionRequest
 import com.simats.nritahub.data.remote.dto.ReviewSubmissionResponse
 import com.simats.nritahub.data.remote.dto.SubmissionDetailsResponse
@@ -68,6 +70,14 @@ interface HomeworkApiService {
     suspend fun getSubmission(
         @Query("id") id: Int
     ): Response<SubmissionDetailsResponse>
+
+    /**
+     * Retries AI movement analysis for a QUEUED or FAILED submission.
+     */
+    @POST("homework/retry_ai_analysis.php")
+    suspend fun retryAiAnalysis(
+        @Body request: RetryAiAnalysisRequest
+    ): Response<RetryAiAnalysisResponse>
 
     /**
      * Publishes feedback review and checklist evaluation for a submission.

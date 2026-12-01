@@ -64,6 +64,10 @@ fun ClassScheduleScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
+    LaunchedEffect(Unit) {
+        viewModel.loadSchedule()
+    }
+
     LaunchedEffect(uiState.navigationEvent) {
         when (uiState.navigationEvent) {
             ClassScheduleNavigationEvent.NavigateToHome -> {
@@ -202,7 +206,7 @@ fun ClassScheduleContent(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Weekly Schedule Card
+            // Weekly Schedule Card (Dynamic per enrolled student's batches)
             Card(
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = CardBackground),
@@ -214,119 +218,63 @@ fun ClassScheduleContent(
                         .fillMaxWidth()
                         .padding(18.dp)
                 ) {
-                    // Tuesday
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(
-                                text = "Tuesday",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = DarkMaroonText
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "6:00 PM – 7:00 PM",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = DeepPlum
-                            )
-                        }
+                    if (uiState.scheduleItems.isEmpty()) {
+                        Text(
+                            text = if (uiState.isLoading) "Loading your class timetable..." else "No active class schedule assigned yet.",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MutedBodyText
+                        )
+                    } else {
+                        uiState.scheduleItems.forEachIndexed { index, item ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = item.days,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = DarkMaroonText
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = item.timing,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = DeepPlum
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = "${item.danceStyle} · ${item.studio} · ${item.instructorName}",
+                                        fontSize = 12.sp,
+                                        color = MutedBodyText
+                                    )
+                                }
 
-                        Box(
-                            modifier = Modifier
-                                .background(SoftLavenderBadge, shape = RoundedCornerShape(12.dp))
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
-                        ) {
-                            Text(
-                                text = "Class 1",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = DeepPlum
-                            )
-                        }
-                    }
+                                Spacer(modifier = Modifier.width(8.dp))
 
-                    Spacer(modifier = Modifier.height(14.dp))
-                    HorizontalDivider(color = CardBorder, thickness = 1.dp)
-                    Spacer(modifier = Modifier.height(14.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .background(SoftLavenderBadge, shape = RoundedCornerShape(12.dp))
+                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = item.batchName,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = DeepPlum
+                                    )
+                                }
+                            }
 
-                    // Thursday
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(
-                                text = "Thursday",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = DarkMaroonText
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "6:00 PM – 7:00 PM",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = DeepPlum
-                            )
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .background(SoftLavenderBadge, shape = RoundedCornerShape(12.dp))
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
-                        ) {
-                            Text(
-                                text = "Class 2",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = DeepPlum
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-                    HorizontalDivider(color = CardBorder, thickness = 1.dp)
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    // Sunday
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(
-                                text = "Sunday",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = DarkMaroonText
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "10:00 AM – 12:00 PM",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = DeepPlum
-                            )
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .background(SoftLavenderBadge, shape = RoundedCornerShape(12.dp))
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
-                        ) {
-                            Text(
-                                text = "Special Practice",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = DeepPlum
-                            )
+                            if (index < uiState.scheduleItems.size - 1) {
+                                Spacer(modifier = Modifier.height(14.dp))
+                                HorizontalDivider(color = CardBorder, thickness = 1.dp)
+                                Spacer(modifier = Modifier.height(14.dp))
+                            }
                         }
                     }
                 }
@@ -383,7 +331,7 @@ fun ClassScheduleContent(
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Sri Kanchi Shethira Kala Mandir - Studio 1",
+                            text = uiState.primaryLocationTitle,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = DarkMaroonText
@@ -392,7 +340,7 @@ fun ClassScheduleContent(
                         Spacer(modifier = Modifier.height(4.dp))
 
                         Text(
-                            text = "44A, Villakadi Koil Street, Kanchipuram",
+                            text = uiState.primaryLocationSubtitle,
                             fontSize = 13.sp,
                             lineHeight = 18.sp,
                             color = MutedBodyText

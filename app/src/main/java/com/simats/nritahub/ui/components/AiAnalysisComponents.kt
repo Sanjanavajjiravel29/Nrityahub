@@ -136,8 +136,15 @@ fun AiMovementAnalysisCard(
     isInstructorView: Boolean = false,
     onApplySuggestions: (() -> Unit)? = null,
     onOpenSnapshot: () -> Unit = {},
+    onRetryAi: (() -> Unit)? = null,
+    isRetrying: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val statusUpper = ai.status.trim().uppercase()
+    val isCompleted = statusUpper == "COMPLETED"
+    val isFailed = statusUpper == "FAILED"
+    val isInProgress = statusUpper == "QUEUED" || statusUpper == "PROCESSING"
+
     val overall = ai.overallScore?.toInt() ?: 0
     val aramandi = ai.aramandiScore?.toInt() ?: 0
     val posture = ai.postureScore?.toInt() ?: 0
@@ -149,6 +156,24 @@ fun AiMovementAnalysisCard(
         overall >= 75 -> Color(0xFF2E7D32)
         overall >= 50 -> Color(0xFFA05C1C)
         else -> Color(0xFFC62828)
+    }
+
+    val badgeBg = when {
+        isCompleted -> Color(0xFFE8F5E9)
+        isFailed -> Color(0xFFFFEBEE)
+        else -> Color(0xFFFFF3E0)
+    }
+    val badgeFg = when {
+        isCompleted -> Color(0xFF2E7D32)
+        isFailed -> Color(0xFFC62828)
+        else -> Color(0xFFA05C1C)
+    }
+    val badgeLabel = when {
+        isCompleted -> if (isInstructorView) "AI Complete" else "Validated"
+        statusUpper == "PROCESSING" -> "Processing"
+        statusUpper == "QUEUED" -> "Queued"
+        isFailed -> "Failed"
+        else -> ai.status
     }
 
     Card(
@@ -168,7 +193,10 @@ fun AiMovementAnalysisCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f, fill = false)
+                ) {
                     Box(
                         modifier = Modifier
                             .size(32.dp)
@@ -179,7 +207,7 @@ fun AiMovementAnalysisCard(
                         Text("✨", fontSize = 16.sp)
                     }
                     Spacer(modifier = Modifier.width(10.dp))
-                    Column {
+                    Column(modifier = Modifier.weight(1f, fill = false)) {
                         Text(
                             text = if (isInstructorView) "AI MOVEMENT ANALYSIS" else "AI POSTURE REPORT",
                             fontSize = 10.sp,
@@ -196,26 +224,131 @@ fun AiMovementAnalysisCard(
                     }
                 }
 
+                Spacer(modifier = Modifier.width(8.dp))
+
                 Box(
                     modifier = Modifier
-                        .background(
-                            if (ai.status == "COMPLETED") Color(0xFFE8F5E9) else Color(0xFFFFF3E0),
-                            shape = RoundedCornerShape(12.dp)
-                        )
+                        .background(badgeBg, shape = RoundedCornerShape(12.dp))
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Text(
-                        text = if (ai.status == "COMPLETED") (if (isInstructorView) "AI Complete" else "Validated") else ai.status,
+                        text = badgeLabel,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (ai.status == "COMPLETED") Color(0xFF2E7D32) else Color(0xFFA05C1C)
+                        color = badgeFg
                     )
                 }
             }
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Overall Score Summary Row
+            if (isInProgress) {
+                Card(
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = SoftLavenderBadge),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(
+                                color = DeepPlum,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = if (statusUpper == "PROCESSING") {
+                                    "Analyzing dance posture, araimandi depth, and tala sync..."
+                                } else {
+                                    "Queued for MediaPipe & FastDTW movement evaluation."
+                                },
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = DarkMaroonText
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Scores and observations will appear here once processing completes.",
+                            fontSize = 11.sp,
+                            color = MutedBodyText
+                        )
+                        if (statusUpper == "QUEUED" && onRetryAi != null) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            OutlinedButton(
+                                onClick = onRetryAi,
+                                enabled = !isRetrying,
+                                border = BorderStroke(1.dp, DeepPlum),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = if (isRetrying) "Triggering Analysis..." else "Run AI Analysis Now",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = DeepPlum
+                                )
+                            }
+                        }
+                    }
+                }
+                return@Column
+            }
+
+            if (!isCompleted) {
+                Card(
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE)),
+                    border = BorderStroke(1.dp, Color(0xFFFFCDD2)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp)
+                    ) {
+                        Text(
+                            text = "AI ANALYSIS UNAVAILABLE",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp,
+                            color = Color(0xFFC62828)
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = ai.errorMessage?.takeIf { it.isNotBlank() }
+                                ?: "Movement analysis could not complete for this recording.",
+                            fontSize = 12.sp,
+                            color = DarkMaroonText,
+                            lineHeight = 17.sp
+                        )
+                        if (onRetryAi != null) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Button(
+                                onClick = onRetryAi,
+                                enabled = !isRetrying,
+                                colors = ButtonDefaults.buttonColors(containerColor = DeepPlum),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = if (isRetrying) "Retrying Analysis..." else "Retry AI Analysis",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                            }
+                        }
+                    }
+                }
+                return@Column
+            }
+
+            // Overall Score Summary Row (Only rendered when status == COMPLETED)
             Card(
                 shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(containerColor = SoftLavenderBadge),
