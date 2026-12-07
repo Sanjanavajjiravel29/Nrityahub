@@ -3,12 +3,16 @@ package com.simats.nritahub.ui.fees
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,14 +21,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,22 +41,26 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.simats.nritahub.ui.theme.CardBackground
-import com.simats.nritahub.ui.theme.CardBorder
-import com.simats.nritahub.ui.theme.CreamBackground
-import com.simats.nritahub.ui.theme.DarkMaroonText
-import com.simats.nritahub.ui.theme.DeepPlum
-import com.simats.nritahub.ui.theme.MediumMaroonText
-import com.simats.nritahub.ui.theme.MutedBodyText
+import com.simats.nritahub.ui.components.NrityaCard
+import com.simats.nritahub.ui.components.NrityaFeedbackBanner
+import com.simats.nritahub.ui.components.NrityaKolamDivider
+import com.simats.nritahub.ui.components.NrityaLoadingIndicator
+import com.simats.nritahub.ui.components.NrityaPrimaryButton
+import com.simats.nritahub.ui.components.NrityaRefreshIconButton
+import com.simats.nritahub.ui.components.NrityaStatusBadge
+import com.simats.nritahub.ui.components.NrityaStatusTone
+import com.simats.nritahub.ui.components.NrityaTempleCrestBadge
+import com.simats.nritahub.ui.components.NrityaTintedCard
+import com.simats.nritahub.ui.components.NrityaTopBar
 import com.simats.nritahub.ui.theme.NritahubTheme
-import com.simats.nritahub.ui.theme.SoftLavenderBadge
+import com.simats.nritahub.ui.theme.NrityaTheme
 
 @Composable
 fun FeesInvoicesScreen(
@@ -89,700 +94,702 @@ fun FeesInvoicesContent(
     onBackClick: () -> Unit,
     onRefreshClick: () -> Unit = {}
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val extended = NrityaTheme.colors
+    val spacing = NrityaTheme.spacing
+    val layoutDirection = LocalLayoutDirection.current
+
     Scaffold(
-        containerColor = CreamBackground
+        containerColor = scheme.background
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(
+                    start = innerPadding.calculateStartPadding(layoutDirection),
+                    top = innerPadding.calculateTopPadding(),
+                    end = innerPadding.calculateEndPadding(layoutDirection)
+                )
+                .consumeWindowInsets(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp)
+                .padding(
+                    start = spacing.screenHorizontal,
+                    end = spacing.screenHorizontal,
+                    top = spacing.screenVertical,
+                    bottom = innerPadding.calculateBottomPadding() + spacing.xxxl
+                )
         ) {
-            // Header Bar
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = onBackClick,
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Canvas(modifier = Modifier.size(16.dp)) {
-                            val w = size.width
-                            val h = size.height
-                            val stroke = 2.dp.toPx()
-                            drawLine(
-                                color = DeepPlum,
-                                start = Offset(w, h / 2),
-                                end = Offset(0f, h / 2),
-                                strokeWidth = stroke,
-                                cap = StrokeCap.Round
-                            )
-                            drawLine(
-                                color = DeepPlum,
-                                start = Offset(w * 0.4f, h * 0.2f),
-                                end = Offset(0f, h / 2),
-                                strokeWidth = stroke,
-                                cap = StrokeCap.Round
-                            )
-                            drawLine(
-                                color = DeepPlum,
-                                start = Offset(w * 0.4f, h * 0.8f),
-                                end = Offset(0f, h / 2),
-                                strokeWidth = stroke,
-                                cap = StrokeCap.Round
-                            )
-                        }
-                    }
+            // Traditional Top Bar with Accessible Back & Refresh Controls
+            NrityaTopBar(
+                onBackClick = onBackClick,
+                trailingContent = {
+                    NrityaRefreshIconButton(
+                        onClick = onRefreshClick,
+                        contentDescriptionText = "Refresh fee details"
+                    )
+                }
+            )
+
+            Spacer(modifier = Modifier.height(spacing.sm))
+
+            // Main Fee Summary Container Card
+            NrityaCard {
+                Text(
+                    text = uiState.subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = extended.onGoldContainer
+                )
+                Spacer(modifier = Modifier.height(spacing.xs))
+                Text(
+                    text = uiState.title,
+                    style = MaterialTheme.typography.displaySmall,
+                    color = scheme.onSurface
+                )
+
+                Spacer(modifier = Modifier.height(spacing.md))
+                NrityaKolamDivider()
+                Spacer(modifier = Modifier.height(spacing.md))
+
+                if (uiState.isLoading) {
+                    NrityaLoadingIndicator(
+                        message = "Loading fee records...",
+                        inline = true
+                    )
+                    Spacer(modifier = Modifier.height(spacing.md))
                 }
 
-                // Three dots trailing icon
-                Canvas(modifier = Modifier.size(16.dp)) {
-                    val r = 1.8.dp.toPx()
-                    val centerY = size.height / 2
-                    val w = size.width
-                    drawCircle(color = MediumMaroonText, radius = r, center = Offset(w * 0.2f, centerY))
-                    drawCircle(color = MediumMaroonText, radius = r, center = Offset(w * 0.5f, centerY))
-                    drawCircle(color = MediumMaroonText, radius = r, center = Offset(w * 0.8f, centerY))
+                if (uiState.errorMessage != null) {
+                    NrityaFeedbackBanner(
+                        message = uiState.errorMessage,
+                        tone = NrityaStatusTone.Error,
+                        actionLabel = "Retry",
+                        onActionClick = onRefreshClick
+                    )
+                    Spacer(modifier = Modifier.height(spacing.md))
                 }
-            }
 
-            Spacer(modifier = Modifier.height(12.dp))
+                // Dynamic Top Status Banner Card (Paid / Outstanding / Pending)
+                val isFullyPaid = uiState.hasPaidFee && !uiState.hasOutstandingFee
+                val statusContainer = when {
+                    isFullyPaid -> extended.successContainer
+                    uiState.hasOutstandingFee -> extended.errorContainer
+                    else -> scheme.primaryContainer
+                }
+                val statusBorder = when {
+                    isFullyPaid -> extended.successBorder
+                    uiState.hasOutstandingFee -> extended.errorBorder
+                    else -> extended.cardBorder
+                }
+                val statusContent = when {
+                    isFullyPaid -> extended.onSuccessContainer
+                    uiState.hasOutstandingFee -> extended.onErrorContainer
+                    else -> scheme.onPrimaryContainer
+                }
+                val statusBadgeBg = when {
+                    isFullyPaid -> extended.success
+                    uiState.hasOutstandingFee -> extended.error
+                    else -> scheme.primary
+                }
+                val statusBadgeFg = when {
+                    isFullyPaid -> extended.onSuccess
+                    uiState.hasOutstandingFee -> extended.onError
+                    else -> scheme.onPrimary
+                }
 
-            // Main Card Container
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = CardBackground),
-                border = BorderStroke(1.dp, CardBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(20.dp)
+                Card(
+                    shape = MaterialTheme.shapes.medium,
+                    colors = CardDefaults.cardColors(containerColor = statusContainer),
+                    border = BorderStroke(spacing.borderThin, statusBorder),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = uiState.title,
-                        fontFamily = FontFamily.Serif,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = DarkMaroonText
-                    )
-
-                    Spacer(modifier = Modifier.height(2.dp))
-
-                    Text(
-                        text = uiState.subtitle,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp,
-                        color = MutedBodyText
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // Top Status Card (Dynamic Paid / Partially Paid / Pending / Overdue)
-                    val isFullyPaid = uiState.hasPaidFee && !uiState.hasOutstandingFee
-                    val statusBg = when {
-                        isFullyPaid -> Color(0xFFE8F5E9)
-                        uiState.hasOutstandingFee -> Color(0xFFFFEBEE)
-                        else -> SoftLavenderBadge
-                    }
-                    val statusBorder = when {
-                        isFullyPaid -> Color(0xFFC8E6C9)
-                        uiState.hasOutstandingFee -> Color(0xFFFFCDD2)
-                        else -> CardBorder
-                    }
-                    val statusFg = when {
-                        isFullyPaid -> Color(0xFF2E7D32)
-                        uiState.hasOutstandingFee -> Color(0xFFC62828)
-                        else -> DeepPlum
-                    }
-
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = statusBg),
-                        border = BorderStroke(1.dp, statusBorder),
-                        modifier = Modifier.fillMaxWidth()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(spacing.lg),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
+                        Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(statusBadgeBg),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .clip(CircleShape)
-                                        .background(statusFg),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = if (isFullyPaid) "✓" else "₹",
-                                        color = Color.White,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 15.sp
-                                    )
-                                }
+                            Text(
+                                text = if (isFullyPaid) "\u2713" else "\u20B9",
+                                color = statusBadgeFg,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp
+                            )
+                        }
 
-                                Spacer(modifier = Modifier.width(12.dp))
+                        Spacer(modifier = Modifier.width(spacing.md))
 
-                                Column {
-                                    Text(
-                                        text = "Fee Status · ${uiState.currentPeriodLabel}",
-                                        fontSize = 11.sp,
-                                        color = statusFg
-                                    )
-                                    Text(
-                                        text = uiState.feeStatusLabel,
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = statusFg
-                                    )
-                                    Text(
-                                        text = uiState.feeStatusSubtitle,
-                                        fontSize = 12.sp,
-                                        color = statusFg
-                                    )
-                                }
-                            }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Fee Status \u00B7 ${uiState.currentPeriodLabel}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = statusContent
+                            )
+                            Spacer(modifier = Modifier.height(spacing.xxs))
+                            Text(
+                                text = uiState.feeStatusLabel,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = statusContent
+                            )
+                            Spacer(modifier = Modifier.height(spacing.xxs))
+                            Text(
+                                text = uiState.feeStatusSubtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = statusContent
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(spacing.lg))
+
+                // Student Summary & Invoices Card
+                NrityaTintedCard(
+                    useWarmAlternate = true,
+                    shape = MaterialTheme.shapes.medium,
+                    contentPadding = PaddingValues(spacing.lg)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .background(scheme.primaryContainer)
+                                .border(spacing.borderThin, extended.goldAccent.copy(alpha = 0.6f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = uiState.studentInitials,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = scheme.onPrimaryContainer
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.width(spacing.md))
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = uiState.studentName,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = scheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(spacing.xxs))
+                            Text(
+                                text = "Student ID: ${uiState.studentId}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = scheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = "Class: ${uiState.studentClass}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = scheme.onSurfaceVariant
+                            )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(spacing.md))
+                    HorizontalDivider(color = extended.cardBorder, thickness = spacing.borderThin)
+                    Spacer(modifier = Modifier.height(spacing.md))
 
-                    // Student Details Summary Card
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFAF6F2)),
-                        border = BorderStroke(1.dp, CardBorder),
-                        modifier = Modifier.fillMaxWidth()
+                    // Key Fee Metrics Row
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(CircleShape)
-                                        .background(SoftLavenderBadge),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = uiState.studentInitials,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = DeepPlum
-                                    )
-                                }
+                        FeeMetricColumn(
+                            label = "Fee Amount",
+                            value = uiState.paidFeeAmount,
+                            modifier = Modifier.weight(1f)
+                        )
+                        FeeMetricColumn(
+                            label = "Fee Period",
+                            value = uiState.feePeriod,
+                            modifier = Modifier.weight(1f)
+                        )
+                        FeeMetricColumn(
+                            label = "Due / Paid Date",
+                            value = uiState.paymentDate,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
 
-                                Spacer(modifier = Modifier.width(12.dp))
+                    // Current Period Invoices
+                    if (uiState.currentMonthInvoices.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(spacing.md))
+                        HorizontalDivider(color = extended.cardBorder, thickness = spacing.borderThin)
+                        Spacer(modifier = Modifier.height(spacing.md))
 
-                                Column {
-                                    Text(
-                                        text = uiState.studentName,
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = DarkMaroonText
-                                    )
-                                    Text(
-                                        text = "Student ID: ${uiState.studentId}",
-                                        fontSize = 12.sp,
-                                        color = MutedBodyText
-                                    )
-                                    Text(
-                                        text = "Class: ${uiState.studentClass}",
-                                        fontSize = 12.sp,
-                                        color = MutedBodyText
-                                    )
-                                }
-                            }
+                        Text(
+                            text = "${uiState.currentPeriodLabel} Invoices (${uiState.currentMonthInvoices.size})",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = scheme.primary
+                        )
+                        Spacer(modifier = Modifier.height(spacing.sm))
 
-                            Spacer(modifier = Modifier.height(14.dp))
-                            HorizontalDivider(color = CardBorder, thickness = 1.dp)
-                            Spacer(modifier = Modifier.height(14.dp))
-
+                        uiState.currentMonthInvoices.forEachIndexed { idx, inv ->
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column {
-                                    Text(text = "Fee Amount", fontSize = 11.sp, color = MutedBodyText)
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(text = uiState.paidFeeAmount, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = DarkMaroonText)
-                                }
-
-                                Column {
-                                    Text(text = "Fee Period", fontSize = 11.sp, color = MutedBodyText)
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(text = uiState.feePeriod, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = DarkMaroonText)
-                                }
-
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(text = "Due / Payment Date", fontSize = 11.sp, color = MutedBodyText)
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(text = uiState.paymentDate, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = DarkMaroonText)
-                                }
-                            }
-
-                            if (uiState.currentMonthInvoices.isNotEmpty()) {
-                                Spacer(modifier = Modifier.height(14.dp))
-                                HorizontalDivider(color = CardBorder, thickness = 1.dp)
-                                Spacer(modifier = Modifier.height(10.dp))
-                                Text(
-                                    text = "${uiState.currentPeriodLabel} Invoices (${uiState.currentMonthInvoices.size})",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = DeepPlum
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                uiState.currentMonthInvoices.forEach { inv ->
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 4.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = inv.title + (inv.batchName?.let { " · $it" } ?: ""),
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = DarkMaroonText
-                                            )
-                                            Text(
-                                                text = "Due ${inv.dueDate} · NH${inv.id.toString().padStart(4, '0')}",
-                                                fontSize = 11.sp,
-                                                color = MutedBodyText
-                                            )
-                                        }
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Column(horizontalAlignment = Alignment.End) {
-                                            Text(
-                                                text = inv.amountText,
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = DarkMaroonText
-                                            )
-                                            Text(
-                                                text = inv.status,
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = if (inv.isPaid) Color(0xFF2E7D32) else Color(0xFFC62828)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            if (uiState.pastInvoices.isNotEmpty()) {
-                                Spacer(modifier = Modifier.height(14.dp))
-                                HorizontalDivider(color = CardBorder, thickness = 1.dp)
-                                Spacer(modifier = Modifier.height(10.dp))
-                                Text(
-                                    text = "Previous Payment History (${uiState.pastInvoices.size})",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MutedBodyText
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                uiState.pastInvoices.forEach { past ->
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 3.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = past.title,
-                                                fontSize = 12.sp,
-                                                color = DarkMaroonText
-                                            )
-                                            Text(
-                                                text = "${past.periodLabel} · ${past.dueDate}",
-                                                fontSize = 10.sp,
-                                                color = MutedBodyText
-                                            )
-                                        }
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                            text = "${past.amountText} (${past.status})",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = if (past.isPaid) Color(0xFF2E7D32) else Color(0xFFC62828)
-                                        )
-                                    }
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            Button(
-                                onClick = onGenerateInvoiceClick,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFF00A651),
-                                    contentColor = Color.White
-                                ),
-                                shape = RoundedCornerShape(24.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(48.dp)
-                            ) {
-                                Row(
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Canvas(modifier = Modifier.size(16.dp)) {
-                                        val w = size.width
-                                        val h = size.height
-                                        drawPath(
-                                            path = Path().apply {
-                                                moveTo(0f, 0f)
-                                                lineTo(w * 0.7f, 0f)
-                                                lineTo(w, h * 0.3f)
-                                                lineTo(w, h)
-                                                lineTo(0f, h)
-                                                close()
-                                            },
-                                            color = Color.White,
-                                            style = Stroke(width = 1.8.dp.toPx())
-                                        )
-                                        drawLine(color = Color.White, start = Offset(w * 0.25f, h * 0.4f), end = Offset(w * 0.75f, h * 0.4f), strokeWidth = 1.5.dp.toPx())
-                                        drawLine(color = Color.White, start = Offset(w * 0.25f, h * 0.65f), end = Offset(w * 0.6f, h * 0.65f), strokeWidth = 1.5.dp.toPx())
-                                    }
-
-                                    Spacer(modifier = Modifier.width(8.dp))
-
-                                    Text(
-                                        text = "Generate Fee Invoice",
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Official Generated FEE INVOICE Document Card (Renders when clicked)
-                    if (uiState.isInvoiceGenerated) {
-                        Spacer(modifier = Modifier.height(20.dp))
-
-                        Card(
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            border = BorderStroke(1.dp, CardBorder),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(20.dp)
-                            ) {
-                                // Invoice Top Header
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.Top
-                                ) {
-                                    Column {
-                                        Text(
-                                            text = "Nritya Hub",
-                                            fontFamily = FontFamily.Serif,
-                                            fontSize = 22.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = DeepPlum
-                                        )
-                                        Text(
-                                            text = "Dance Academy",
-                                            fontSize = 11.sp,
-                                            color = MutedBodyText
-                                        )
-                                    }
-
-                                    Column(horizontalAlignment = Alignment.End) {
-                                        Text(
-                                            text = "FEE INVOICE",
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = 0.8.sp,
-                                            color = DeepPlum
-                                        )
-                                        Spacer(modifier = Modifier.height(2.dp))
-                                        Text(
-                                            text = "Invoice No: ${uiState.invoiceNo}",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = DarkMaroonText
-                                        )
-                                        Text(
-                                            text = "Date: ${uiState.paymentDate}",
-                                            fontSize = 11.sp,
-                                            color = MutedBodyText
-                                        )
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(14.dp))
-                                HorizontalDivider(color = CardBorder, thickness = 1.dp)
-                                Spacer(modifier = Modifier.height(14.dp))
-
-                                // Student Details Grid
-                                Text(
-                                    text = "Student Details",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = DarkMaroonText
-                                )
-
-                                Spacer(modifier = Modifier.height(6.dp))
-
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Row {
-                                        Text(text = "Student Name  : ", fontSize = 12.sp, color = MutedBodyText, modifier = Modifier.width(110.dp))
-                                        Text(text = uiState.studentName, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = DarkMaroonText)
-                                    }
-                                    Row {
-                                        Text(text = "Student ID          : ", fontSize = 12.sp, color = MutedBodyText, modifier = Modifier.width(110.dp))
-                                        Text(text = uiState.studentId, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = DarkMaroonText)
-                                    }
-                                    Row {
-                                        Text(text = "Class                   : ", fontSize = 12.sp, color = MutedBodyText, modifier = Modifier.width(110.dp))
-                                        Text(text = uiState.studentClass, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = DarkMaroonText)
-                                    }
-                                    Row {
-                                        Text(text = "Fee Period         : ", fontSize = 12.sp, color = MutedBodyText, modifier = Modifier.width(110.dp))
-                                        Text(text = uiState.feePeriod, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = DarkMaroonText)
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(16.dp))
-
-                                // Itemized Table
-                                Card(
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFAF6F2)),
-                                    border = BorderStroke(1.dp, CardBorder),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(modifier = Modifier.fillMaxWidth()) {
-                                        // Header Row
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .background(Color(0xFFF3ECE5))
-                                                .padding(horizontal = 14.dp, vertical = 8.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Text(text = "Description", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = DarkMaroonText)
-                                            Text(text = "Amount (₹)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = DarkMaroonText)
-                                        }
-
-                                        // Item Row
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Text(text = uiState.feePeriod, fontSize = 13.sp, color = DarkMaroonText)
-                                            Text(text = uiState.paidFeeAmount, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = DarkMaroonText)
-                                        }
-
-                                        HorizontalDivider(color = CardBorder, thickness = 1.dp)
-
-                                        // Total Row
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .background(Color(0xFFF3ECE5))
-                                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Text(text = "Total Amount", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = DarkMaroonText)
-                                            Text(text = uiState.paidFeeAmount, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = DarkMaroonText)
-                                        }
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(20.dp))
-
-                                // Green Stamped PAID Box
-                                Box(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center
-                                    ) {
-                                        Canvas(modifier = Modifier.size(24.dp)) {
-                                            val w = size.width
-                                            val h = size.height
-                                            drawLine(color = Color(0xFF00A651), start = Offset(0f, h / 2), end = Offset(w, h / 2), strokeWidth = 2.dp.toPx())
-                                        }
-
-                                        Spacer(modifier = Modifier.width(8.dp))
-
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(Color(0xFFE8F5E9))
-                                                .padding(horizontal = 20.dp, vertical = 8.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = "PAID",
-                                                fontFamily = FontFamily.Serif,
-                                                fontSize = 18.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                letterSpacing = 2.sp,
-                                                color = Color(0xFF00A651)
-                                            )
-                                        }
-
-                                        Spacer(modifier = Modifier.width(8.dp))
-
-                                        Canvas(modifier = Modifier.size(24.dp)) {
-                                            val w = size.width
-                                            val h = size.height
-                                            drawLine(color = Color(0xFF00A651), start = Offset(0f, h / 2), end = Offset(w, h / 2), strokeWidth = 2.dp.toPx())
-                                        }
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(16.dp))
-
-                                // Footer Thank You Note
-                                Text(
-                                    text = "Thank you for being a part of Nritya Hub!\nKeep dancing, keep growing!",
-                                    fontSize = 11.sp,
-                                    fontStyle = FontStyle.Italic,
-                                    textAlign = TextAlign.Center,
-                                    lineHeight = 16.sp,
-                                    color = MutedBodyText,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // Card 2: Unpaid / Outstanding Fee Status Card
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFAF6F2)),
-                        border = BorderStroke(1.dp, CardBorder),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                    .padding(vertical = spacing.xs),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = "Fee Status",
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = DarkMaroonText
-                                )
-
-                                Box(
-                                    modifier = Modifier
-                                        .background(Color(0xFFFFEBEE), shape = RoundedCornerShape(12.dp))
-                                        .padding(horizontal = 12.dp, vertical = 4.dp)
-                                ) {
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = uiState.feeStatusLabel,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (uiState.hasOutstandingFee) Color(0xFFC62828) else Color(0xFF2E7D32)
+                                        text = inv.title + (inv.batchName?.let { " \u00B7 $it" } ?: ""),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = scheme.onSurface
+                                    )
+                                    Spacer(modifier = Modifier.height(spacing.xxs))
+                                    Text(
+                                        text = "Due ${inv.dueDate} \u00B7 NH${inv.id.toString().padStart(4, '0')}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = scheme.onSurfaceVariant
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(spacing.sm))
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(
+                                        text = inv.amountText,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = scheme.onSurface
+                                    )
+                                    Spacer(modifier = Modifier.height(spacing.xxs))
+                                    NrityaStatusBadge(
+                                        text = inv.status,
+                                        tone = if (inv.isPaid) NrityaStatusTone.Success else NrityaStatusTone.Error,
+                                        bordered = true
+                                    )
+                                }
+                            }
+                            if (idx < uiState.currentMonthInvoices.lastIndex) {
+                                HorizontalDivider(
+                                    color = extended.cardBorder.copy(alpha = 0.6f),
+                                    thickness = spacing.borderThin,
+                                    modifier = Modifier.padding(vertical = spacing.xs)
+                                )
+                            }
+                        }
+                    }
+
+                    // Previous Payment History
+                    if (uiState.pastInvoices.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(spacing.md))
+                        HorizontalDivider(color = extended.cardBorder, thickness = spacing.borderThin)
+                        Spacer(modifier = Modifier.height(spacing.md))
+
+                        Text(
+                            text = "Previous Payment History (${uiState.pastInvoices.size})",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = scheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(spacing.sm))
+
+                        uiState.pastInvoices.forEachIndexed { idx, past ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = spacing.xs),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = past.title,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        color = scheme.onSurface
+                                    )
+                                    Text(
+                                        text = "${past.periodLabel} \u00B7 ${past.dueDate}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = scheme.onSurfaceVariant
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(spacing.sm))
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(
+                                        text = past.amountText,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = scheme.onSurface
+                                    )
+                                    Spacer(modifier = Modifier.height(spacing.xxs))
+                                    NrityaStatusBadge(
+                                        text = past.status,
+                                        tone = if (past.isPaid) NrityaStatusTone.Success else NrityaStatusTone.Error,
+                                        bordered = true
+                                    )
+                                }
+                            }
+                            if (idx < uiState.pastInvoices.lastIndex) {
+                                HorizontalDivider(
+                                    color = extended.cardBorder.copy(alpha = 0.6f),
+                                    thickness = spacing.borderThin,
+                                    modifier = Modifier.padding(vertical = spacing.xs)
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(spacing.lg))
+
+                    // Generate Fee Invoice CTA styled with cohesive academy plum primary palette
+                    NrityaPrimaryButton(
+                        text = "Generate Fee Invoice",
+                        onClick = onGenerateInvoiceClick,
+                        leadingContent = {
+                            InvoiceDocumentGlyph(color = scheme.onPrimary)
+                            Spacer(modifier = Modifier.width(spacing.sm))
+                        }
+                    )
+                }
+
+                // Official Generated FEE INVOICE Document Card
+                if (uiState.isInvoiceGenerated) {
+                    Spacer(modifier = Modifier.height(spacing.xl))
+
+                    NrityaCard(
+                        borderColor = extended.goldAccent.copy(alpha = 0.6f),
+                        contentPadding = PaddingValues(spacing.xl)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                NrityaTempleCrestBadge(label = null)
+                                Spacer(modifier = Modifier.width(spacing.sm))
+                                Column {
+                                    Text(
+                                        text = "NrityaHub",
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        color = scheme.primary
+                                    )
+                                    Text(
+                                        text = "Dance Academy",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = scheme.onSurfaceVariant
                                     )
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(10.dp))
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = "FEE INVOICE",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = extended.onGoldContainer
+                                )
+                                Spacer(modifier = Modifier.height(spacing.xxs))
+                                Text(
+                                    text = "Invoice No: ${uiState.invoiceNo}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = scheme.onSurface
+                                )
+                                Text(
+                                    text = "Date: ${uiState.paymentDate}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = scheme.onSurfaceVariant
+                                )
+                            }
+                        }
 
-                            Text(
-                                text = uiState.outstandingFeeAmount,
-                                fontFamily = FontFamily.Serif,
-                                fontSize = 26.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = DarkMaroonText
-                            )
+                        Spacer(modifier = Modifier.height(spacing.md))
+                        NrityaKolamDivider(accentColor = extended.goldAccent)
+                        Spacer(modifier = Modifier.height(spacing.md))
 
-                            Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Student Details",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = scheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(spacing.xs))
 
-                            // Month shown directly under the amount
-                            Text(
-                                text = "${uiState.feePeriod} · Outstanding fee amount",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MutedBodyText
-                            )
+                        Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                            InvoiceDetailRow(label = "Student Name", value = uiState.studentName)
+                            InvoiceDetailRow(label = "Student ID", value = uiState.studentId)
+                            InvoiceDetailRow(label = "Class", value = uiState.studentClass)
+                            InvoiceDetailRow(label = "Fee Period", value = uiState.feePeriod)
+                        }
 
-                            Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(spacing.lg))
 
-                            // Warning Dues Notice Box
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.Top
-                            ) {
-                                Canvas(modifier = Modifier.size(20.dp)) {
-                                    val r = size.width / 2
-                                    drawCircle(color = Color(0xFFC62828), radius = r, style = Stroke(width = 1.8.dp.toPx()))
-                                    drawLine(color = Color(0xFFC62828), start = Offset(r, r * 0.45f), end = Offset(r, r * 1.15f), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
-                                    drawCircle(color = Color(0xFFC62828), radius = 1.5.dp.toPx(), center = Offset(r, r * 1.5f))
+                        // Itemized Fee Table
+                        Card(
+                            shape = MaterialTheme.shapes.small,
+                            colors = CardDefaults.cardColors(containerColor = scheme.surface),
+                            border = BorderStroke(spacing.borderThin, extended.cardBorder),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(extended.warmSurface)
+                                        .padding(horizontal = spacing.md, vertical = spacing.sm),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "Description",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = scheme.onSurface
+                                    )
+                                    Text(
+                                        text = "Amount (\u20B9)",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = scheme.onSurface
+                                    )
                                 }
 
-                                Spacer(modifier = Modifier.width(10.dp))
-
-                                Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = spacing.md, vertical = spacing.md),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
                                     Text(
-                                        text = uiState.clearDuesTitle,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = DarkMaroonText
+                                        text = uiState.feePeriod,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = scheme.onSurface
                                     )
-
-                                    Spacer(modifier = Modifier.height(2.dp))
-
                                     Text(
-                                        text = uiState.clearDuesNotice,
-                                        fontSize = 12.sp,
-                                        lineHeight = 17.sp,
-                                        color = MutedBodyText
+                                        text = uiState.paidFeeAmount,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = scheme.onSurface
+                                    )
+                                }
+
+                                HorizontalDivider(color = extended.cardBorder, thickness = spacing.borderThin)
+
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(extended.warmSurface)
+                                        .padding(horizontal = spacing.md, vertical = spacing.md),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "Total Amount",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = scheme.onSurface
+                                    )
+                                    Text(
+                                        text = uiState.paidFeeAmount,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = scheme.onSurface
                                     )
                                 }
                             }
                         }
+
+                        Spacer(modifier = Modifier.height(spacing.xl))
+
+                        // Semantic Stamped PAID Seal
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            HorizontalDivider(
+                                color = extended.success,
+                                thickness = 1.5.dp,
+                                modifier = Modifier.width(24.dp)
+                            )
+                            Spacer(modifier = Modifier.width(spacing.sm))
+                            Box(
+                                modifier = Modifier
+                                    .clip(MaterialTheme.shapes.extraSmall)
+                                    .background(extended.successContainer)
+                                    .border(spacing.borderThin, extended.successBorder, MaterialTheme.shapes.extraSmall)
+                                    .padding(horizontal = spacing.xl, vertical = spacing.sm),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "PAID",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    letterSpacing = 2.sp,
+                                    color = extended.onSuccessContainer
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(spacing.sm))
+                            HorizontalDivider(
+                                color = extended.success,
+                                thickness = 1.5.dp,
+                                modifier = Modifier.width(24.dp)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(spacing.lg))
+
+                        Text(
+                            text = "Thank you for being a part of NrityaHub!\nKeep dancing, keep growing!",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontStyle = FontStyle.Italic,
+                            textAlign = TextAlign.Center,
+                            color = scheme.onSurfaceVariant,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(spacing.lg))
+
+                // Card 2: Outstanding / Dues Status Summary Card
+                NrityaTintedCard(
+                    useWarmAlternate = true,
+                    shape = MaterialTheme.shapes.medium,
+                    contentPadding = PaddingValues(spacing.lg)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Fee Status",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = scheme.onSurface
+                        )
+
+                        NrityaStatusBadge(
+                            text = uiState.feeStatusLabel,
+                            tone = if (uiState.hasOutstandingFee) NrityaStatusTone.Error else NrityaStatusTone.Success,
+                            bordered = true
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(spacing.md))
+
+                    Text(
+                        text = uiState.outstandingFeeAmount,
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = scheme.onSurface
+                    )
+
+                    Spacer(modifier = Modifier.height(spacing.xxs))
+
+                    Text(
+                        text = "${uiState.feePeriod} \u00B7 Outstanding fee amount",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = scheme.onSurfaceVariant
+                    )
+
+                    Spacer(modifier = Modifier.height(spacing.lg))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        val noticeColor = if (uiState.hasOutstandingFee) extended.error else extended.success
+                        NoticeAlertGlyph(color = noticeColor)
+
+                        Spacer(modifier = Modifier.width(spacing.sm))
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = uiState.clearDuesTitle,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = scheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(spacing.xxs))
+                            Text(
+                                text = uiState.clearDuesNotice,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = scheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.height(20.dp))
         }
+    }
+}
+
+@Composable
+private fun FeeMetricColumn(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    val scheme = MaterialTheme.colorScheme
+    val spacing = NrityaTheme.spacing
+
+    Column(modifier = modifier) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = scheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(spacing.xxs))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleSmall,
+            color = scheme.onSurface
+        )
+    }
+}
+
+@Composable
+private fun InvoiceDetailRow(
+    label: String,
+    value: String
+) {
+    val scheme = MaterialTheme.colorScheme
+    val spacing = NrityaTheme.spacing
+
+    Row(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = "$label:",
+            style = MaterialTheme.typography.bodySmall,
+            color = scheme.onSurfaceVariant,
+            modifier = Modifier.width(108.dp)
+        )
+        Spacer(modifier = Modifier.width(spacing.xs))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelMedium,
+            color = scheme.onSurface,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun InvoiceDocumentGlyph(color: Color) {
+    Canvas(modifier = Modifier.size(16.dp)) {
+        val w = size.width
+        val h = size.height
+        drawPath(
+            path = Path().apply {
+                moveTo(0f, 0f)
+                lineTo(w * 0.7f, 0f)
+                lineTo(w, h * 0.3f)
+                lineTo(w, h)
+                lineTo(0f, h)
+                close()
+            },
+            color = color,
+            style = Stroke(width = 1.7.dp.toPx())
+        )
+        drawLine(color = color, start = Offset(w * 0.25f, h * 0.42f), end = Offset(w * 0.75f, h * 0.42f), strokeWidth = 1.5.dp.toPx())
+        drawLine(color = color, start = Offset(w * 0.25f, h * 0.66f), end = Offset(w * 0.6f, h * 0.66f), strokeWidth = 1.5.dp.toPx())
+    }
+}
+
+@Composable
+private fun NoticeAlertGlyph(color: Color) {
+    Canvas(modifier = Modifier.size(20.dp)) {
+        val r = size.width / 2f
+        drawCircle(color = color, radius = r, style = Stroke(width = 1.8.dp.toPx()))
+        drawLine(color = color, start = Offset(r, r * 0.45f), end = Offset(r, r * 1.15f), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+        drawCircle(color = color, radius = 1.5.dp.toPx(), center = Offset(r, r * 1.5f))
     }
 }
 
