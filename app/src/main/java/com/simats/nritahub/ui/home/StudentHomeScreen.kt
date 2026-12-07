@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.simats.nritahub.ui.notifications.NotificationBellButton
 import com.simats.nritahub.ui.theme.CardBackground
 import com.simats.nritahub.ui.theme.CardBorder
 import com.simats.nritahub.ui.theme.CreamBackground
@@ -232,38 +233,10 @@ fun StudentHomeContent(
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    // Bell / Notification Icon
-                    IconButton(
-                        onClick = onNotificationsClick,
-                        modifier = Modifier.size(28.dp)
-                    ) {
-                        Canvas(modifier = Modifier.size(18.dp)) {
-                            val w = size.width
-                            val h = size.height
-                            drawPath(
-                                path = Path().apply {
-                                    moveTo(w * 0.5f, 0f)
-                                    cubicTo(w * 0.2f, h * 0.1f, w * 0.1f, h * 0.5f, w * 0.1f, h * 0.75f)
-                                    lineTo(w * 0.9f, h * 0.75f)
-                                    cubicTo(w * 0.9f, h * 0.5f, w * 0.8f, h * 0.1f, w * 0.5f, 0f)
-                                },
-                                color = DeepPlum,
-                                style = Stroke(width = 1.5.dp.toPx())
-                            )
-                            drawLine(color = DeepPlum, start = Offset(0f, h * 0.75f), end = Offset(w, h * 0.75f), strokeWidth = 1.5.dp.toPx())
-                            drawArc(
-                                color = DeepPlum,
-                                startAngle = 0f,
-                                sweepAngle = 180f,
-                                useCenter = false,
-                                topLeft = Offset(w * 0.35f, h * 0.75f),
-                                size = Size(w * 0.3f, h * 0.25f),
-                                style = Stroke(width = 1.5.dp.toPx())
-                            )
-                        }
-                    }
+                    // Bell / Notification Icon with unread badge
+                    NotificationBellButton(onClick = onNotificationsClick)
 
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
 
                     // Quick Logout Icon
                     IconButton(

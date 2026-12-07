@@ -1,6 +1,6 @@
 package com.simats.nritahub.ui.notifications
 
-enum class NotificationCategory { ALL, CLASSES, PRACTICE, FEES }
+enum class NotificationCategory { ALL, CLASSES, PRACTICE, FEES, PROGRAMS }
 
 data class NotificationItem(
     val id: String,
@@ -9,7 +9,13 @@ data class NotificationItem(
     val body: String,
     val timestampText: String,
     val isUnread: Boolean,
-    val category: NotificationCategory
+    val category: NotificationCategory,
+    val numericId: Int = 0,
+    val type: String = "",
+    val referenceType: String? = null,
+    val referenceId: Int? = null,
+    val batchId: Int? = null,
+    val recipientRole: String = ""
 )
 
 sealed interface NotificationsNavigationEvent {
@@ -25,6 +31,7 @@ data class NotificationsUiState(
     val selectedCategory: NotificationCategory = NotificationCategory.ALL,
     val notifications: List<NotificationItem> = emptyList(),
     val isLoading: Boolean = false,
+    val isUpdating: Boolean = false,
     val errorMessage: String? = null,
     val navigationEvent: NotificationsNavigationEvent = NotificationsNavigationEvent.None
 )

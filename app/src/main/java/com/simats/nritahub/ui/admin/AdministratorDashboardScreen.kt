@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.simats.nritahub.ui.notifications.NotificationBellButton
 import com.simats.nritahub.ui.theme.CardBackground
 import com.simats.nritahub.ui.theme.CardBorder
 import com.simats.nritahub.ui.theme.CreamBackground
@@ -71,7 +72,8 @@ fun AdministratorDashboardScreen(
     onNavigateToProfile: () -> Unit = {},
     onNavigateToBatches: () -> Unit = {},
     onNavigateToAttendance: () -> Unit = {},
-    onNavigateToReferenceLibrary: () -> Unit = {}
+    onNavigateToReferenceLibrary: () -> Unit = {},
+    onNavigateToNotifications: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -130,7 +132,8 @@ fun AdministratorDashboardScreen(
         onManageCollectionsClick = viewModel::onManageCollectionsClicked,
         onManageSchedulesClick = viewModel::onManageSchedulesClicked,
         onAttentionItemClick = viewModel::onAttentionItemClicked,
-        onRefreshClick = viewModel::fetchDashboardStats
+        onRefreshClick = viewModel::fetchDashboardStats,
+        onNotificationsClick = onNavigateToNotifications
     )
 }
 
@@ -141,7 +144,8 @@ fun AdministratorDashboardContent(
     onManageCollectionsClick: () -> Unit,
     onManageSchedulesClick: () -> Unit,
     onAttentionItemClick: (String) -> Unit,
-    onRefreshClick: () -> Unit = {}
+    onRefreshClick: () -> Unit = {},
+    onNotificationsClick: () -> Unit = {}
 ) {
     Scaffold(
         containerColor = CreamBackground,
@@ -190,16 +194,22 @@ fun AdministratorDashboardContent(
 
                 Spacer(modifier = Modifier.width(8.dp))
 
-                IconButton(
-                    onClick = onRefreshClick,
-                    modifier = Modifier.size(34.dp)
-                ) {
-                    Text(
-                        text = "↻",
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = DeepPlum
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    NotificationBellButton(onClick = onNotificationsClick)
+
+                    Spacer(modifier = Modifier.width(4.dp))
+
+                    IconButton(
+                        onClick = onRefreshClick,
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        Text(
+                            text = "↻",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = DeepPlum
+                        )
+                    }
                 }
             }
 

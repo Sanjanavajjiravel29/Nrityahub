@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.simats.nritahub.ui.notifications.NotificationBellButton
 import com.simats.nritahub.ui.theme.CardBackground
 import com.simats.nritahub.ui.theme.CardBorder
 import com.simats.nritahub.ui.theme.CreamBackground
@@ -181,13 +182,21 @@ fun InstructorDashboardContent(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 12.dp)
         ) {
-            // Greeting Title
-            Text(
-                text = uiState.title,
-                fontFamily = FontFamily.Serif,
-                fontSize = 32.sp,
-                color = DarkMaroonText
-            )
+            // Greeting Title + Notification Bell
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = uiState.title,
+                    fontFamily = FontFamily.Serif,
+                    fontSize = 32.sp,
+                    color = DarkMaroonText,
+                    modifier = Modifier.weight(1f)
+                )
+                NotificationBellButton(onClick = onNotificationsClick)
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
 

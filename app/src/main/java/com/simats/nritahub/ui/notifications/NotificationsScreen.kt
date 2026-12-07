@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
@@ -58,6 +60,7 @@ import com.simats.nritahub.ui.theme.SoftLavenderBadge
 fun NotificationsScreen(
     viewModel: NotificationsViewModel = remember { NotificationsViewModel() },
     onBackToPrevious: () -> Unit,
+    onNavigateToTarget: (NotificationItem) -> Unit = {},
     onNavigateToDetail: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -67,12 +70,13 @@ fun NotificationsScreen(
     }
 
     LaunchedEffect(uiState.navigationEvent) {
-        when (uiState.navigationEvent) {
+        when (val nav = uiState.navigationEvent) {
             NotificationsNavigationEvent.NavigateBack -> {
                 onBackToPrevious()
                 viewModel.onNavigationHandled()
             }
             is NotificationsNavigationEvent.NotificationClicked -> {
+                onNavigateToTarget(nav.notification)
                 onNavigateToDetail()
                 viewModel.onNavigationHandled()
             }
@@ -84,6 +88,7 @@ fun NotificationsScreen(
         uiState = uiState,
         onCategorySelect = viewModel::onCategorySelected,
         onMarkAllAsReadClick = viewModel::markAllAsRead,
+        onRefreshClick = viewModel::loadNotifications,
         onNotificationClick = viewModel::onNotificationClicked,
         onBackClick = viewModel::onBackClicked
     )
@@ -94,6 +99,7 @@ fun NotificationsContent(
     uiState: NotificationsUiState,
     onCategorySelect: (NotificationCategory) -> Unit,
     onMarkAllAsReadClick: () -> Unit,
+    onRefreshClick: () -> Unit = {},
     onNotificationClick: (NotificationItem) -> Unit,
     onBackClick: () -> Unit
 ) {
@@ -113,72 +119,74 @@ fun NotificationsContent(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = onBackClick,
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Canvas(modifier = Modifier.size(16.dp)) {
-                            val w = size.width
-                            val h = size.height
-                            val stroke = 2.dp.toPx()
-                            drawLine(
-                                color = DeepPlum,
-                                start = Offset(w, h / 2),
-                                end = Offset(0f, h / 2),
-                                strokeWidth = stroke,
-                                cap = StrokeCap.Round
-                            )
-                            drawLine(
-                                color = DeepPlum,
-                                start = Offset(w * 0.4f, h * 0.2f),
-                                end = Offset(0f, h / 2),
-                                strokeWidth = stroke,
-                                cap = StrokeCap.Round
-                            )
-                            drawLine(
-                                color = DeepPlum,
-                                start = Offset(w * 0.4f, h * 0.8f),
-                                end = Offset(0f, h / 2),
-                                strokeWidth = stroke,
-                                cap = StrokeCap.Round
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "${uiState.headerNumber} / NRITYAHUB · NOTIFICATIONS",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.8.sp,
-                        color = MediumMaroonText
-                    )
-                }
-
-                // Checkmarks Mark All Read Icon
                 IconButton(
-                    onClick = onMarkAllAsReadClick,
-                    modifier = Modifier.size(28.dp)
+                    onClick = onBackClick,
+                    modifier = Modifier.size(32.dp)
                 ) {
                     Canvas(modifier = Modifier.size(16.dp)) {
                         val w = size.width
                         val h = size.height
-                        val stroke = 1.8.dp.toPx()
-                        // Double checkmark
-                        drawPath(
-                            path = Path().apply {
-                                moveTo(0f, h * 0.5f)
-                                lineTo(w * 0.35f, h * 0.85f)
-                                lineTo(w * 0.85f, h * 0.15f)
-                            },
+                        val stroke = 2.dp.toPx()
+                        drawLine(
                             color = DeepPlum,
-                            style = Stroke(width = stroke, cap = StrokeCap.Round)
+                            start = Offset(w, h / 2),
+                            end = Offset(0f, h / 2),
+                            strokeWidth = stroke,
+                            cap = StrokeCap.Round
                         )
+                        drawLine(
+                            color = DeepPlum,
+                            start = Offset(w * 0.4f, h * 0.2f),
+                            end = Offset(0f, h / 2),
+                            strokeWidth = stroke,
+                            cap = StrokeCap.Round
+                        )
+                        drawLine(
+                            color = DeepPlum,
+                            start = Offset(w * 0.4f, h * 0.8f),
+                            end = Offset(0f, h / 2),
+                            strokeWidth = stroke,
+                            cap = StrokeCap.Round
+                        )
+                    }
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "↻",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = DeepPlum,
+                        modifier = Modifier
+                            .clickable { onRefreshClick() }
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    // Checkmarks Mark All Read Icon
+                    IconButton(
+                        onClick = onMarkAllAsReadClick,
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Canvas(modifier = Modifier.size(16.dp)) {
+                            val w = size.width
+                            val h = size.height
+                            val stroke = 1.8.dp.toPx()
+                            // Double checkmark
+                            drawPath(
+                                path = Path().apply {
+                                    moveTo(0f, h * 0.5f)
+                                    lineTo(w * 0.35f, h * 0.85f)
+                                    lineTo(w * 0.85f, h * 0.15f)
+                                },
+                                color = DeepPlum,
+                                style = Stroke(width = stroke, cap = StrokeCap.Round)
+                            )
+                        }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             // Main Title
             Text(
@@ -210,19 +218,50 @@ fun NotificationsContent(
                 }
 
                 Text(
-                    text = "Mark all as read",
+                    text = if (uiState.isUpdating) "Updating..." else "Mark all as read",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
-                    color = DeepPlum,
-                    modifier = Modifier.clickable { onMarkAllAsReadClick() }
+                    color = if (uiState.isUpdating || uiState.unreadCount == 0) MutedBodyText else DeepPlum,
+                    modifier = Modifier.clickable(enabled = !uiState.isUpdating && uiState.unreadCount > 0) {
+                        onMarkAllAsReadClick()
+                    }
                 )
             }
 
             Spacer(modifier = Modifier.height(14.dp))
 
+            if (uiState.isLoading || uiState.isUpdating) {
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp),
+                    color = DeepPlum,
+                    trackColor = SoftLavenderBadge
+                )
+            }
+
+            uiState.errorMessage?.let { err ->
+                Card(
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFCECEC)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp)
+                ) {
+                    Text(
+                        text = err,
+                        fontSize = 12.sp,
+                        color = Color(0xFFB42318),
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
+            }
+
             // Category Filter Chips Row
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 NotificationCategory.entries.forEach { category ->
@@ -234,15 +273,15 @@ fun NotificationsContent(
                         NotificationCategory.CLASSES -> "Classes"
                         NotificationCategory.PRACTICE -> "Practice"
                         NotificationCategory.FEES -> "Fees"
+                        NotificationCategory.PROGRAMS -> "Programs"
                     }
 
                     Box(
                         modifier = Modifier
-                            .weight(1f)
                             .clip(RoundedCornerShape(14.dp))
                             .background(chipBg)
                             .clickable { onCategorySelect(category) }
-                            .padding(vertical = 10.dp),
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(

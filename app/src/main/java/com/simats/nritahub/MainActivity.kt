@@ -1,10 +1,23 @@
 package com.simats.nritahub
 
+import android.Manifest
+import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import com.simats.nritahub.data.repository.AuthRepository
+import com.simats.nritahub.data.repository.NotificationRepository
+import com.simats.nritahub.notifications.NotificationBackStack
+import com.simats.nritahub.notifications.NotificationHelper
+import com.simats.nritahub.notifications.NotificationNavigationPayload
+import com.simats.nritahub.notifications.NotificationSyncManager
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -71,21 +84,59 @@ enum class Screen {
 }
 
 class MainActivity : ComponentActivity() {
+    private val pendingNotificationState = mutableStateOf<NotificationNavigationPayload?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Ensure UserSessionManager singleton is eagerly initialized with application context
+        // Ensure UserSessionManager & Notification Channels are initialized early
         UserSessionManager.getInstance(applicationContext)
+        NotificationHelper.createNotificationChannels(applicationContext)
+        pendingNotificationState.value = extractNotificationPayload(intent)
         enableEdgeToEdge()
         setContent {
             NritahubTheme {
-                NrityaHubApp()
+                NrityaHubApp(
+                    pendingNotification = pendingNotificationState.value,
+                    onPendingNotificationConsumed = { pendingNotificationState.value = null }
+                )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pendingNotificationState.value = extractNotificationPayload(intent)
+    }
+
+    private fun extractNotificationPayload(intent: Intent?): NotificationNavigationPayload? {
+        if (intent == null || !intent.getBooleanExtra(NotificationHelper.EXTRA_FROM_NOTIFICATION, false)) {
+            return null
+        }
+        val notifId = intent.getIntExtra(NotificationHelper.EXTRA_NOTIF_ID, 0)
+        val type = intent.getStringExtra(NotificationHelper.EXTRA_NOTIF_TYPE) ?: ""
+        val category = intent.getStringExtra(NotificationHelper.EXTRA_NOTIF_CATEGORY) ?: "SYSTEM"
+        val refType = intent.getStringExtra(NotificationHelper.EXTRA_REF_TYPE)?.takeIf { it.isNotBlank() }
+        val refId = intent.getIntExtra(NotificationHelper.EXTRA_REF_ID, -1).takeIf { it > 0 }
+        val batchId = intent.getIntExtra(NotificationHelper.EXTRA_BATCH_ID, -1).takeIf { it > 0 }
+        val role = intent.getStringExtra(NotificationHelper.EXTRA_RECIPIENT_ROLE)?.takeIf { it.isNotBlank() }
+        return NotificationNavigationPayload(
+            notificationId = notifId,
+            type = type,
+            category = category,
+            referenceType = refType,
+            referenceId = refId,
+            batchId = batchId,
+            recipientRole = role
+        )
     }
 }
 
 @Composable
-fun NrityaHubApp() {
+fun NrityaHubApp(
+    pendingNotification: NotificationNavigationPayload? = null,
+    onPendingNotificationConsumed: () -> Unit = {}
+) {
     val context = LocalContext.current
     val sessionManager = remember { UserSessionManager.getInstance(context) }
 
@@ -103,31 +154,159 @@ fun NrityaHubApp() {
         }
     }
 
-    var currentScreen by remember { mutableStateOf(initialScreen) }
+    var backStack by remember { mutableStateOf(listOf(initialScreen)) }
+    val currentScreen = backStack.lastOrNull() ?: Screen.JoinAcademy
     var selectedReviewSubmissionId by remember { mutableStateOf<Int?>(null) }
     var selectedPracticeHomeworkId by remember { mutableStateOf<Int?>(null) }
     var selectedRosterBatchId by remember { mutableStateOf<Int?>(null) }
     var selectedRosterStudentId by remember { mutableStateOf<Int?>(null) }
-    var reviewPracticeOrigin by remember { mutableStateOf(Screen.InstructorDashboard) }
-    var submitAssignmentOrigin by remember { mutableStateOf(Screen.StudentHome) }
     val coroutineScope = rememberCoroutineScope()
     val authRepository = remember { AuthRepository() }
+    val notificationRepository = remember { NotificationRepository() }
+
+    val roleHome: () -> Screen = {
+        NotificationBackStack.homeScreenForRole(sessionManager.getUserRole())
+    }
+    val pushScreen: (Screen) -> Unit = { target ->
+        backStack = NotificationBackStack.push(backStack, target)
+    }
+    val switchTopLevel: (Screen) -> Unit = { target ->
+        backStack = NotificationBackStack.switchTopLevel(roleHome(), target)
+    }
+    val replaceRoot: (Screen) -> Unit = { root ->
+        backStack = listOf(root)
+    }
+    val popBack: () -> Unit = {
+        if (currentScreen == Screen.ReviewPractice) {
+            selectedReviewSubmissionId = null
+        } else if (currentScreen == Screen.SubmitAssignment) {
+            selectedPracticeHomeworkId = null
+        }
+        backStack = NotificationBackStack.pop(backStack)
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { _ -> }
 
     // Shared secure logout routine across all user roles
     val handleLogout: () -> Unit = {
         coroutineScope.launch {
             try {
+                NotificationSyncManager.unregisterAndClear(context, notificationRepository)
                 authRepository.logout()
             } catch (_: Exception) {
                 // Safely handle network error or server offline
             } finally {
+                NotificationHelper.cancelAllNotifications(context)
                 sessionManager.clearSession()
                 selectedPracticeHomeworkId = null
                 selectedReviewSubmissionId = null
                 selectedRosterBatchId = null
                 selectedRosterStudentId = null
-                currentScreen = Screen.JoinAcademy
+                replaceRoot(Screen.JoinAcademy)
             }
+        }
+    }
+
+    // Role-based deep navigation handler for both in-app notification taps and system tray intents
+    val navigateFromNotification: (NotificationNavigationPayload, Boolean) -> Unit = { payload, alreadyMarkedRead ->
+        val activeRole = sessionManager.getUserRole()?.lowercase()?.trim()
+        if (sessionManager.isLoggedIn() && activeRole != null &&
+            (payload.recipientRole.isNullOrBlank() || payload.recipientRole.lowercase().trim() == activeRole)
+        ) {
+            if (!alreadyMarkedRead && payload.notificationId > 0) {
+                coroutineScope.launch {
+                    notificationRepository.markRead(payload.notificationId)
+                }
+            }
+            val typeLower = payload.type.lowercase().trim()
+            val refLower = payload.referenceType?.lowercase()?.trim() ?: ""
+            val catUpper = payload.category.uppercase().trim()
+
+            val targetScreen = when (activeRole) {
+                "student" -> {
+                    when {
+                        refLower == "homework" || typeLower in setOf("homework_assigned", "homework_deadline") ->
+                            Screen.PracticeLibrary
+                        refLower == "submission" || typeLower in setOf("instructor_feedback", "ai_feedback_approved") ->
+                            Screen.MyProgress
+                        refLower == "fee" || catUpper == "FEES" ->
+                            Screen.FeesInvoices
+                        refLower == "announcement" || catUpper == "PROGRAMS" ->
+                            Screen.EventsAnnouncements
+                        refLower == "batch" || typeLower in setOf("schedule_change", "batch_assigned") ->
+                            Screen.ClassSchedule
+                        else -> Screen.Notifications
+                    }
+                }
+                "instructor" -> {
+                    when {
+                        refLower == "submission" || typeLower in setOf("homework_submitted", "video_uploaded", "ai_completed", "ai_failed") -> {
+                            selectedReviewSubmissionId = payload.referenceId
+                            Screen.ReviewPractice
+                        }
+                        refLower == "batch" || typeLower in setOf("student_assigned", "batch_assigned", "schedule_change") -> {
+                            selectedRosterBatchId = payload.batchId ?: payload.referenceId
+                            Screen.BatchStudentRoster
+                        }
+                        refLower == "announcement" || catUpper == "PROGRAMS" -> {
+                            Screen.EventsAnnouncements
+                        }
+                        else -> Screen.Notifications
+                    }
+                }
+                "admin" -> {
+                    when {
+                        refLower == "fee" || catUpper == "FEES" -> Screen.FeeManagement
+                        refLower == "attendance" || typeLower == "attendance_alert" -> Screen.MarkAttendance
+                        refLower == "announcement" || catUpper == "PROGRAMS" -> Screen.AdminPrograms
+                        refLower in setOf("user", "batch") || typeLower in setOf("new_account", "batch_assignment", "schedule_change") ->
+                            Screen.ManageBatches
+                        else -> Screen.Notifications
+                    }
+                }
+                else -> Screen.Notifications
+            }
+
+            backStack = NotificationBackStack.openFromNotification(
+                currentStack = backStack,
+                roleHome = roleHome(),
+                target = targetScreen,
+                fromTrayDeepLink = !alreadyMarkedRead
+            )
+        } else {
+            // Logged-out or role mismatch -> never reveal protected screens
+            NotificationHelper.cancelAllNotifications(context)
+            if (!sessionManager.isLoggedIn()) {
+                replaceRoot(Screen.JoinAcademy)
+            }
+        }
+    }
+
+    val isAuthenticated = sessionManager.isLoggedIn() && currentScreen !in setOf(Screen.Splash, Screen.JoinAcademy)
+    LaunchedEffect(isAuthenticated) {
+        if (isAuthenticated) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !NotificationHelper.hasNotificationPermission(context)) {
+                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            NotificationSyncManager.registerDevice(context, notificationRepository)
+            while (isActive) {
+                val tokenValid = NotificationSyncManager.syncOnce(context, notificationRepository)
+                if (!tokenValid) {
+                    sessionManager.clearSession()
+                    replaceRoot(Screen.JoinAcademy)
+                    break
+                }
+                delay(15_000L)
+            }
+        }
+    }
+
+    LaunchedEffect(pendingNotification, isAuthenticated) {
+        if (pendingNotification != null) {
+            navigateFromNotification(pendingNotification, false)
+            onPendingNotificationConsumed()
         }
     }
 
@@ -136,36 +315,23 @@ fun NrityaHubApp() {
         (context as? ComponentActivity)?.finish()
     }
 
-    // Admin system back button returns to Admin Overview from Admin sub-screens
-    BackHandler(
-        enabled = currentScreen in setOf(
-            Screen.ManageBatches,
-            Screen.FeeManagement,
-            Screen.AdministratorProfile,
-            Screen.AdminPrograms,
-            Screen.AdminTimetable
-        )
-    ) {
-        currentScreen = Screen.AdministratorDashboard
+    // Unified hardware Back navigation preserving Notifications & role back stacks cleanly
+    BackHandler(enabled = (backStack.size > 1 && currentScreen != Screen.JoinAcademy && currentScreen != Screen.Splash)) {
+        popBack()
     }
 
     when (currentScreen) {
         Screen.Splash -> {
             SplashScreen(
-                onNavigateToHome = { currentScreen = Screen.JoinAcademy },
-                onNavigateToSignIn = { currentScreen = Screen.JoinAcademy }
+                onNavigateToHome = { replaceRoot(Screen.JoinAcademy) },
+                onNavigateToSignIn = { replaceRoot(Screen.JoinAcademy) }
             )
         }
         Screen.JoinAcademy -> {
             JoinAcademyScreen(
-                onBackToSplash = { currentScreen = Screen.Splash },
+                onBackToSplash = { replaceRoot(Screen.Splash) },
                 onSignInSuccess = { role ->
-                    currentScreen = when (role.lowercase().trim()) {
-                        "admin" -> Screen.AdministratorDashboard
-                        "instructor" -> Screen.InstructorDashboard
-                        "student" -> Screen.StudentHome
-                        else -> Screen.StudentHome
-                    }
+                    replaceRoot(NotificationBackStack.homeScreenForRole(role))
                 },
                 onNavigateToSignUp = { /* Disabled: accounts are created by administrator */ }
             )
@@ -174,19 +340,18 @@ fun NrityaHubApp() {
             val activeUserId = sessionManager.getUserId()
             androidx.compose.runtime.key(activeUserId) {
                 StudentHomeScreen(
-                    onNavigateToClassDetails = { currentScreen = Screen.ClassSchedule },
+                    onNavigateToClassDetails = { switchTopLevel(Screen.ClassSchedule) },
                     onNavigateToSadhana = { hwId ->
                         selectedPracticeHomeworkId = hwId
-                        submitAssignmentOrigin = Screen.StudentHome
-                        currentScreen = Screen.SubmitAssignment
+                        pushScreen(Screen.SubmitAssignment)
                     },
-                    onNavigateToEvents = { currentScreen = Screen.EventsAnnouncements },
-                    onNavigateToNotifications = { currentScreen = Screen.Notifications },
-                    onNavigateToFees = { currentScreen = Screen.FeesInvoices },
-                    onNavigateToAttendance = { currentScreen = Screen.AttendanceHistory },
-                    onNavigateToSchedule = { currentScreen = Screen.ClassSchedule },
-                    onNavigateToPractice = { currentScreen = Screen.PracticeLibrary },
-                    onNavigateToProgress = { currentScreen = Screen.MyProgress },
+                    onNavigateToEvents = { pushScreen(Screen.EventsAnnouncements) },
+                    onNavigateToNotifications = { pushScreen(Screen.Notifications) },
+                    onNavigateToFees = { pushScreen(Screen.FeesInvoices) },
+                    onNavigateToAttendance = { pushScreen(Screen.AttendanceHistory) },
+                    onNavigateToSchedule = { switchTopLevel(Screen.ClassSchedule) },
+                    onNavigateToPractice = { switchTopLevel(Screen.PracticeLibrary) },
+                    onNavigateToProgress = { switchTopLevel(Screen.MyProgress) },
                     onLogout = handleLogout
                 )
             }
@@ -195,10 +360,10 @@ fun NrityaHubApp() {
             val activeUserId = sessionManager.getUserId()
             androidx.compose.runtime.key(activeUserId) {
                 ClassScheduleScreen(
-                    onNavigateToHome = { currentScreen = Screen.StudentHome },
-                    onNavigateToClassDetail = { currentScreen = Screen.ClassSchedule },
-                    onNavigateToPractice = { currentScreen = Screen.PracticeLibrary },
-                    onNavigateToProgress = { currentScreen = Screen.MyProgress }
+                    onNavigateToHome = { replaceRoot(Screen.StudentHome) },
+                    onNavigateToClassDetail = { switchTopLevel(Screen.ClassSchedule) },
+                    onNavigateToPractice = { switchTopLevel(Screen.PracticeLibrary) },
+                    onNavigateToProgress = { switchTopLevel(Screen.MyProgress) }
                 )
             }
         }
@@ -206,14 +371,13 @@ fun NrityaHubApp() {
             val activeUserId = sessionManager.getUserId()
             androidx.compose.runtime.key(activeUserId) {
                 PracticeLibraryScreen(
-                    onNavigateToHome = { currentScreen = Screen.StudentHome },
+                    onNavigateToHome = { replaceRoot(Screen.StudentHome) },
                     onNavigateToAssignment = { hwId ->
                         selectedPracticeHomeworkId = hwId
-                        submitAssignmentOrigin = Screen.PracticeLibrary
-                        currentScreen = Screen.SubmitAssignment
+                        pushScreen(Screen.SubmitAssignment)
                     },
-                    onNavigateToSchedule = { currentScreen = Screen.ClassSchedule },
-                    onNavigateToProgress = { currentScreen = Screen.MyProgress }
+                    onNavigateToSchedule = { switchTopLevel(Screen.ClassSchedule) },
+                    onNavigateToProgress = { switchTopLevel(Screen.MyProgress) }
                 )
             }
         }
@@ -222,8 +386,8 @@ fun NrityaHubApp() {
             androidx.compose.runtime.key(activeUserId) {
                 SubmitAssignmentScreen(
                     initialHomeworkId = selectedPracticeHomeworkId,
-                    onBackToPrevious = { currentScreen = submitAssignmentOrigin },
-                    onSubmitSuccess = { currentScreen = submitAssignmentOrigin }
+                    onBackToPrevious = popBack,
+                    onSubmitSuccess = popBack
                 )
             }
         }
@@ -231,10 +395,10 @@ fun NrityaHubApp() {
             val activeUserId = sessionManager.getUserId()
             androidx.compose.runtime.key(activeUserId) {
                 MyProgressScreen(
-                    onNavigateToHome = { currentScreen = Screen.StudentHome },
-                    onNavigateToSchedule = { currentScreen = Screen.ClassSchedule },
-                    onNavigateToPractice = { currentScreen = Screen.PracticeLibrary },
-                    onNavigateToAttendanceHistory = { currentScreen = Screen.AttendanceHistory }
+                    onNavigateToHome = { replaceRoot(Screen.StudentHome) },
+                    onNavigateToSchedule = { switchTopLevel(Screen.ClassSchedule) },
+                    onNavigateToPractice = { switchTopLevel(Screen.PracticeLibrary) },
+                    onNavigateToAttendanceHistory = { pushScreen(Screen.AttendanceHistory) }
                 )
             }
         }
@@ -242,7 +406,7 @@ fun NrityaHubApp() {
             val activeUserId = sessionManager.getUserId()
             androidx.compose.runtime.key(activeUserId) {
                 AttendanceHistoryScreen(
-                    onBackToPrevious = { currentScreen = Screen.StudentHome }
+                    onBackToPrevious = popBack
                 )
             }
         }
@@ -250,83 +414,88 @@ fun NrityaHubApp() {
             val activeUserId = sessionManager.getUserId()
             androidx.compose.runtime.key(activeUserId) {
                 FeesInvoicesScreen(
-                    onBackToPrevious = { currentScreen = Screen.StudentHome }
+                    onBackToPrevious = popBack
                 )
             }
         }
         Screen.EventsAnnouncements -> {
             EventsAnnouncementsScreen(
-                onBackToPrevious = { currentScreen = Screen.StudentHome }
+                onBackToPrevious = popBack
             )
         }
         Screen.Notifications -> {
             val activeUserId = sessionManager.getUserId()
             androidx.compose.runtime.key(activeUserId) {
                 NotificationsScreen(
-                    onBackToPrevious = { currentScreen = Screen.StudentHome }
+                    onBackToPrevious = popBack,
+                    onNavigateToTarget = { item ->
+                        navigateFromNotification(
+                            NotificationNavigationPayload(
+                                notificationId = item.numericId,
+                                type = item.type,
+                                category = item.category.name,
+                                referenceType = item.referenceType,
+                                referenceId = item.referenceId,
+                                batchId = item.batchId,
+                                recipientRole = item.recipientRole.ifBlank { sessionManager.getUserRole() }
+                            ),
+                            true
+                        )
+                    }
                 )
             }
         }
         Screen.InstructorDashboard -> {
             InstructorDashboardScreen(
-                onNavigateToNotifications = { currentScreen = Screen.Notifications },
-                onMarkAttendanceClicked = { currentScreen = Screen.MarkAttendance },
+                onNavigateToNotifications = { pushScreen(Screen.Notifications) },
+                onMarkAttendanceClicked = { pushScreen(Screen.MarkAttendance) },
                 onReviewClicked = { subId ->
                     selectedReviewSubmissionId = subId
-                    reviewPracticeOrigin = Screen.InstructorDashboard
-                    currentScreen = Screen.ReviewPractice
+                    pushScreen(Screen.ReviewPractice)
                 },
                 onNavigateToBatches = {
                     selectedRosterBatchId = null
-                    currentScreen = Screen.BatchStudentRoster
+                    switchTopLevel(Screen.BatchStudentRoster)
                 },
-                onNavigateToProfile = { currentScreen = Screen.InstructorProfile },
-                onNavigateToReferenceLibrary = { currentScreen = Screen.ReferenceLibrary }
+                onNavigateToProfile = { switchTopLevel(Screen.InstructorProfile) },
+                onNavigateToReferenceLibrary = { pushScreen(Screen.ReferenceLibrary) }
             )
         }
         Screen.BatchStudentRoster -> {
             BatchStudentRosterScreen(
                 initialBatchId = selectedRosterBatchId,
-                onNavigateToToday = { currentScreen = Screen.InstructorDashboard },
+                onNavigateToToday = { replaceRoot(Screen.InstructorDashboard) },
                 onNavigateToReviews = {
                     selectedReviewSubmissionId = null
-                    reviewPracticeOrigin = Screen.BatchStudentRoster
-                    currentScreen = Screen.ReviewPractice
+                    switchTopLevel(Screen.ReviewPractice)
                 },
-                onNavigateToProfile = { currentScreen = Screen.InstructorProfile },
+                onNavigateToProfile = { switchTopLevel(Screen.InstructorProfile) },
                 onNavigateToStudentDetail = { studentId, batchId ->
                     selectedRosterStudentId = studentId
                     selectedRosterBatchId = batchId
-                    currentScreen = Screen.StudentDetail
+                    pushScreen(Screen.StudentDetail)
                 },
-                onNavigateToAttendance = { currentScreen = Screen.MarkAttendance }
+                onNavigateToAttendance = { pushScreen(Screen.MarkAttendance) }
             )
         }
         Screen.StudentDetail -> {
             val targetStudentId = selectedRosterStudentId
             if (targetStudentId == null || targetStudentId <= 0) {
-                currentScreen = Screen.BatchStudentRoster
+                popBack()
             } else {
                 StudentDetailScreen(
                     studentId = targetStudentId,
-                    onBackToPrevious = { currentScreen = Screen.BatchStudentRoster },
+                    onBackToPrevious = popBack,
                     onOpenSubmissionReview = { subId ->
                         selectedReviewSubmissionId = subId
-                        reviewPracticeOrigin = Screen.StudentDetail
-                        currentScreen = Screen.ReviewPractice
+                        pushScreen(Screen.ReviewPractice)
                     }
                 )
             }
         }
         Screen.MarkAttendance -> {
             MarkAttendanceScreen(
-                onBackToPrevious = {
-                    currentScreen = if (sessionManager.getUserRole()?.lowercase()?.trim() == "admin") {
-                        Screen.AdministratorDashboard
-                    } else {
-                        Screen.InstructorDashboard
-                    }
-                }
+                onBackToPrevious = popBack
             )
         }
         Screen.ReviewPractice -> {
@@ -336,100 +505,85 @@ fun NrityaHubApp() {
                 showInstructorBottomBar = isInstructorRole,
                 onNavigateToToday = {
                     selectedReviewSubmissionId = null
-                    currentScreen = Screen.InstructorDashboard
+                    replaceRoot(Screen.InstructorDashboard)
                 },
                 onNavigateToBatches = {
                     selectedReviewSubmissionId = null
-                    currentScreen = Screen.BatchStudentRoster
+                    switchTopLevel(Screen.BatchStudentRoster)
                 },
                 onNavigateToProfile = {
                     selectedReviewSubmissionId = null
-                    currentScreen = Screen.InstructorProfile
+                    switchTopLevel(Screen.InstructorProfile)
                 },
-                onBackToPrevious = {
-                    selectedReviewSubmissionId = null
-                    currentScreen = if (sessionManager.getUserRole()?.lowercase()?.trim() == "admin") {
-                        Screen.AdministratorDashboard
-                    } else if (reviewPracticeOrigin == Screen.StudentDetail && selectedRosterStudentId != null) {
-                        Screen.StudentDetail
-                    } else {
-                        Screen.InstructorDashboard
-                    }
-                }
+                onBackToPrevious = popBack
             )
         }
         Screen.InstructorProfile -> {
             InstructorProfileScreen(
-                onNavigateToToday = { currentScreen = Screen.InstructorDashboard },
+                onNavigateToToday = { replaceRoot(Screen.InstructorDashboard) },
                 onNavigateToBatches = { batchId ->
                     selectedRosterBatchId = batchId
-                    currentScreen = Screen.BatchStudentRoster
+                    switchTopLevel(Screen.BatchStudentRoster)
                 },
                 onNavigateToReviews = {
                     selectedReviewSubmissionId = null
-                    reviewPracticeOrigin = Screen.InstructorProfile
-                    currentScreen = Screen.ReviewPractice
+                    switchTopLevel(Screen.ReviewPractice)
                 },
                 onSignOut = handleLogout
             )
         }
         Screen.AdministratorDashboard -> {
             AdministratorDashboardScreen(
-                onNavigateToPrograms = { currentScreen = Screen.AdminPrograms },
-                onNavigateToFees = { currentScreen = Screen.FeeManagement },
-                onNavigateToSchedule = { currentScreen = Screen.AdminTimetable },
-                onNavigateToProfile = { currentScreen = Screen.AdministratorProfile },
-                onNavigateToBatches = { currentScreen = Screen.ManageBatches },
-                onNavigateToAttendance = { currentScreen = Screen.MarkAttendance },
-                onNavigateToReferenceLibrary = { currentScreen = Screen.ReferenceLibrary }
+                onNavigateToPrograms = { pushScreen(Screen.AdminPrograms) },
+                onNavigateToFees = { pushScreen(Screen.FeeManagement) },
+                onNavigateToSchedule = { pushScreen(Screen.AdminTimetable) },
+                onNavigateToProfile = { pushScreen(Screen.AdministratorProfile) },
+                onNavigateToBatches = { pushScreen(Screen.ManageBatches) },
+                onNavigateToAttendance = { pushScreen(Screen.MarkAttendance) },
+                onNavigateToReferenceLibrary = { pushScreen(Screen.ReferenceLibrary) },
+                onNavigateToNotifications = { pushScreen(Screen.Notifications) }
             )
         }
         Screen.AdminPrograms -> {
             AdminProgramsScreen(
-                onBackToPrevious = { currentScreen = Screen.AdministratorDashboard }
+                onBackToPrevious = popBack
             )
         }
         Screen.AdminTimetable -> {
             AdminTimetableScreen(
-                onBackToPrevious = { currentScreen = Screen.AdministratorDashboard }
+                onBackToPrevious = popBack
             )
         }
         Screen.ReferenceLibrary -> {
             ReferenceLibraryScreen(
-                onBackToPrevious = {
-                    currentScreen = when (sessionManager.getUserRole()?.lowercase()?.trim()) {
-                        "admin" -> Screen.AdministratorDashboard
-                        "instructor" -> Screen.InstructorDashboard
-                        else -> Screen.StudentHome
-                    }
-                }
+                onBackToPrevious = popBack
             )
         }
         Screen.ManageBatches -> {
             ManageBatchesScreen(
-                onNavigateToOverview = { currentScreen = Screen.AdministratorDashboard },
-                onNavigateToFees = { currentScreen = Screen.FeeManagement },
-                onNavigateToProfile = { currentScreen = Screen.AdministratorProfile }
+                onNavigateToOverview = { replaceRoot(Screen.AdministratorDashboard) },
+                onNavigateToFees = { switchTopLevel(Screen.FeeManagement) },
+                onNavigateToProfile = { switchTopLevel(Screen.AdministratorProfile) }
             )
         }
         Screen.FeeManagement -> {
             FeeManagementScreen(
-                onNavigateToOverview = { currentScreen = Screen.AdministratorDashboard },
-                onNavigateToBatches = { currentScreen = Screen.ManageBatches },
-                onNavigateToProfile = { currentScreen = Screen.AdministratorProfile }
+                onNavigateToOverview = { replaceRoot(Screen.AdministratorDashboard) },
+                onNavigateToBatches = { switchTopLevel(Screen.ManageBatches) },
+                onNavigateToProfile = { switchTopLevel(Screen.AdministratorProfile) }
             )
         }
         Screen.AdministratorProfile -> {
             AdministratorProfileScreen(
-                onNavigateToOverview = { currentScreen = Screen.AdministratorDashboard },
-                onNavigateToBatches = { currentScreen = Screen.ManageBatches },
-                onNavigateToFees = { currentScreen = Screen.FeeManagement },
+                onNavigateToOverview = { replaceRoot(Screen.AdministratorDashboard) },
+                onNavigateToBatches = { switchTopLevel(Screen.ManageBatches) },
+                onNavigateToFees = { switchTopLevel(Screen.FeeManagement) },
                 onSignOut = handleLogout
             )
         }
         Screen.Home -> {
             HomeScreen(
-                onBackToSplash = { currentScreen = Screen.StudentHome }
+                onBackToSplash = { replaceRoot(Screen.StudentHome) }
             )
         }
     }
