@@ -1,5 +1,6 @@
 package com.simats.nritahub.ui.submit
 
+import android.content.res.Configuration
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -12,8 +13,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,18 +30,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,28 +47,38 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.simats.nritahub.ui.components.NrityaCard
+import com.simats.nritahub.ui.components.NrityaFeedbackBanner
+import com.simats.nritahub.ui.components.NrityaKolamDivider
+import com.simats.nritahub.ui.components.NrityaLoadingIndicator
+import com.simats.nritahub.ui.components.NrityaMudraBadge
+import com.simats.nritahub.ui.components.NrityaMudraKind
+import com.simats.nritahub.ui.components.NrityaPrimaryButton
+import com.simats.nritahub.ui.components.NrityaRefreshIconButton
+import com.simats.nritahub.ui.components.NrityaSecondaryButton
+import com.simats.nritahub.ui.components.NrityaStatusBadge
+import com.simats.nritahub.ui.components.NrityaStatusTone
+import com.simats.nritahub.ui.components.NrityaTalaRhythmLine
+import com.simats.nritahub.ui.components.NrityaTintedCard
+import com.simats.nritahub.ui.components.NrityaTopBar
 import com.simats.nritahub.ui.review.SubmissionVideoPlayer
-import com.simats.nritahub.ui.theme.CardBackground
-import com.simats.nritahub.ui.theme.CardBorder
-import com.simats.nritahub.ui.theme.CreamBackground
-import com.simats.nritahub.ui.theme.DarkMaroonText
-import com.simats.nritahub.ui.theme.DeepPlum
-import com.simats.nritahub.ui.theme.MediumMaroonText
-import com.simats.nritahub.ui.theme.MutedBodyText
 import com.simats.nritahub.ui.theme.NritahubTheme
-import com.simats.nritahub.ui.theme.SoftLavenderBadge
+import com.simats.nritahub.ui.theme.NrityaShapeTokens
+import com.simats.nritahub.ui.theme.NrityaTheme
 
 @Composable
 fun SubmitAssignmentScreen(
@@ -139,255 +151,184 @@ fun SubmitAssignmentContent(
     onRetryClick: () -> Unit = {},
     onRetryAiClick: () -> Unit = {}
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val extended = NrityaTheme.colors
+    val spacing = NrityaTheme.spacing
+    val layoutDirection = LocalLayoutDirection.current
+
     Scaffold(
-        containerColor = CreamBackground
+        containerColor = scheme.background
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(
+                    start = innerPadding.calculateStartPadding(layoutDirection),
+                    top = innerPadding.calculateTopPadding(),
+                    end = innerPadding.calculateEndPadding(layoutDirection)
+                )
+                .consumeWindowInsets(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp)
+                .padding(
+                    start = spacing.screenHorizontal,
+                    end = spacing.screenHorizontal,
+                    top = spacing.screenVertical,
+                    bottom = innerPadding.calculateBottomPadding() + spacing.xxxl
+                )
         ) {
-            // Header Bar
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Start
-            ) {
-                IconButton(
-                    onClick = onBackClick,
-                    modifier = Modifier.size(32.dp)
-                ) {
-                    Canvas(modifier = Modifier.size(16.dp)) {
-                        val w = size.width
-                        val h = size.height
-                        val stroke = 2.dp.toPx()
-                        drawLine(
-                            color = DeepPlum,
-                            start = Offset(w, h / 2),
-                            end = Offset(0f, h / 2),
-                            strokeWidth = stroke,
-                            cap = StrokeCap.Round
-                        )
-                        drawLine(
-                            color = DeepPlum,
-                            start = Offset(w * 0.4f, h * 0.2f),
-                            end = Offset(0f, h / 2),
-                            strokeWidth = stroke,
-                            cap = StrokeCap.Round
-                        )
-                        drawLine(
-                            color = DeepPlum,
-                            start = Offset(w * 0.4f, h * 0.8f),
-                            end = Offset(0f, h / 2),
-                            strokeWidth = stroke,
-                            cap = StrokeCap.Round
-                        )
-                    }
+            // Heritage Top Bar with Back & Refresh Controls
+            NrityaTopBar(
+                onBackClick = onBackClick,
+                trailingContent = {
+                    NrityaRefreshIconButton(
+                        onClick = onRetryClick,
+                        contentDescriptionText = "Refresh assignment details"
+                    )
                 }
-            }
+            )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(spacing.sm))
 
             // Loading state banner
             if (uiState.isLoading) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 12.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator(color = DeepPlum, strokeWidth = 2.dp)
-                }
+                NrityaLoadingIndicator(
+                    message = "Loading your practice assignment...",
+                    inline = true
+                )
+                Spacer(modifier = Modifier.height(spacing.md))
             }
 
             // Error banner
             if (uiState.errorMessage != null) {
-                Card(
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE)),
-                    border = BorderStroke(1.dp, Color(0xFFFFCDD2)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = uiState.errorMessage,
-                            color = Color(0xFFC62828),
-                            fontSize = 12.sp,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            text = "Retry",
-                            color = Color(0xFFC62828),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            modifier = Modifier
-                                .clickable { onRetryClick() }
-                                .padding(start = 8.dp)
-                        )
-                    }
-                }
+                NrityaFeedbackBanner(
+                    message = uiState.errorMessage,
+                    tone = NrityaStatusTone.Error,
+                    actionLabel = "Retry",
+                    onActionClick = onRetryClick
+                )
+                Spacer(modifier = Modifier.height(spacing.md))
             }
 
             // Success banner
             if (uiState.successMessage != null) {
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9)),
-                    border = BorderStroke(1.5.dp, Color(0xFF81C784)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF2E7D32)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Canvas(modifier = Modifier.size(12.dp)) {
-                                val w = size.width
-                                val h = size.height
-                                drawPath(
-                                    path = Path().apply {
-                                        moveTo(0f, h * 0.5f)
-                                        lineTo(w * 0.35f, h * 0.85f)
-                                        lineTo(w, h * 0.2f)
-                                    },
-                                    color = Color.White,
-                                    style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = uiState.successMessage,
-                            color = Color(0xFF1B5E20),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
+                NrityaFeedbackBanner(
+                    message = uiState.successMessage,
+                    tone = NrityaStatusTone.Success
+                )
+                Spacer(modifier = Modifier.height(spacing.md))
             }
 
-            // Homework Selector (displays retained Tattadavu chip and wraps cleanly across screen widths)
+            // Homework Selector
             if (uiState.homeworkList.isNotEmpty()) {
                 Text(
                     text = "SELECT ASSIGNMENT",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp,
-                    color = MediumMaroonText
+                    style = MaterialTheme.typography.labelSmall,
+                    color = extended.onGoldContainer
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(spacing.xs))
                 FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(bottom = spacing.md),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(spacing.xs)
                 ) {
                     uiState.homeworkList.forEach { hw ->
                         val isSelected = hw.id == uiState.selectedHomeworkId
-                        Box(
+                        Surface(
+                            shape = NrityaShapeTokens.Pill,
+                            color = if (isSelected) scheme.primary else scheme.surface,
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = if (isSelected) scheme.primary else extended.cardBorder
+                            ),
                             modifier = Modifier
-                                .background(
-                                    if (isSelected) DeepPlum else SoftLavenderBadge,
-                                    shape = RoundedCornerShape(16.dp)
-                                )
+                                .defaultMinSize(minHeight = 38.dp)
+                                .clip(NrityaShapeTokens.Pill)
                                 .clickable { onSelectHomework(hw.id) }
-                                .padding(horizontal = 12.dp, vertical = 6.dp)
                         ) {
-                            Text(
-                                text = hw.title,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isSelected) Color.White else DeepPlum
-                            )
+                            Box(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = hw.title,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isSelected) scheme.onPrimary else scheme.onSurface
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            // Main Title
-            Text(
-                text = uiState.title,
-                fontFamily = FontFamily.Serif,
-                fontSize = 28.sp,
-                color = DarkMaroonText
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Assignment Badge & Status Row (wraps cleanly on narrow screens)
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                itemVerticalAlignment = Alignment.CenterVertically
+            // Heritage Assignment Header Card with Mudra Accent
+            NrityaTintedCard(
+                useWarmAlternate = true,
+                contentPadding = PaddingValues(spacing.cardPadding)
             ) {
-                Box(
-                    modifier = Modifier
-                        .background(SoftLavenderBadge, shape = RoundedCornerShape(20.dp))
-                        .padding(horizontal = 14.dp, vertical = 6.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
-                        text = uiState.badgeText,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp,
-                        color = DeepPlum
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "DAILY SADHANA SUBMISSION",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = extended.onGoldContainer
+                        )
+                        Spacer(modifier = Modifier.height(spacing.xxs))
+                        Text(
+                            text = uiState.title,
+                            style = MaterialTheme.typography.displaySmall,
+                            color = scheme.onSurface
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(spacing.sm))
+                    NrityaMudraBadge(
+                        kind = NrityaMudraKind.ANJALI,
+                        size = 50.dp
                     )
                 }
 
-                if (uiState.submissionStatus != null) {
-                    val isReviewed = uiState.submissionStatus.equals("Reviewed", ignoreCase = true)
-                    Box(
-                        modifier = Modifier
-                            .background(
-                                if (isReviewed) Color(0xFFE8F5E9) else Color(0xFFFFF3E0),
-                                shape = RoundedCornerShape(12.dp)
-                            )
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                    ) {
-                        Text(
+                Spacer(modifier = Modifier.height(spacing.md))
+                NrityaTalaRhythmLine()
+                Spacer(modifier = Modifier.height(spacing.sm))
+
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                    itemVerticalAlignment = Alignment.CenterVertically
+                ) {
+                    NrityaStatusBadge(
+                        text = uiState.badgeText,
+                        tone = NrityaStatusTone.Plum,
+                        bordered = true
+                    )
+
+                    if (uiState.submissionStatus != null) {
+                        val isReviewed = uiState.submissionStatus.equals("Reviewed", ignoreCase = true)
+                        NrityaStatusBadge(
                             text = if (isReviewed) "Reviewed" else "Submitted · Pending Review",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isReviewed) Color(0xFF2E7D32) else Color(0xFFE65100)
+                            tone = if (isReviewed) NrityaStatusTone.Success else NrityaStatusTone.Warning,
+                            bordered = true
                         )
                     }
                 }
+
+                Spacer(modifier = Modifier.height(spacing.sm))
+
+                Text(
+                    text = uiState.subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant
+                )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Subtitle / Description
-            Text(
-                text = uiState.subtitle,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                color = MutedBodyText
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(spacing.md))
 
             // Reference Video Demonstration Section (Stage 2C)
             val reference = uiState.selectedHomework?.reference
@@ -396,750 +337,710 @@ fun SubmitAssignmentContent(
                 ?: reference?.videoFullUrl
 
             if (reference != null || !refVideoUrl.isNullOrBlank()) {
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = CardBackground),
-                    border = BorderStroke(1.dp, CardBorder),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(18.dp)
+                NrityaCard {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f, fill = false)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f, fill = false)
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(scheme.primaryContainer),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .clip(CircleShape)
-                                        .background(SoftLavenderBadge),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text("🎬", fontSize = 16.sp)
-                                }
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Column(modifier = Modifier.weight(1f, fill = false)) {
-                                    Text(
-                                        text = "REFERENCE DEMONSTRATION",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 0.8.sp,
-                                        color = DeepPlum
+                                Canvas(modifier = Modifier.size(18.dp)) {
+                                    val w = size.width
+                                    val h = size.height
+                                    drawRoundRect(
+                                        color = scheme.primary,
+                                        topLeft = Offset(w * 0.08f, h * 0.16f),
+                                        size = Size(w * 0.84f, h * 0.68f),
+                                        cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
+                                        style = Stroke(width = 1.6.dp.toPx())
                                     )
-                                    Text(
-                                        text = reference?.title ?: uiState.selectedHomework?.topic ?: "Instructor Demonstration Video",
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = DarkMaroonText
+                                    drawPath(
+                                        path = Path().apply {
+                                            moveTo(w * 0.42f, h * 0.34f)
+                                            lineTo(w * 0.68f, h * 0.50f)
+                                            lineTo(w * 0.42f, h * 0.66f)
+                                            close()
+                                        },
+                                        color = scheme.primary
                                     )
                                 }
                             }
-
-                            if (uiState.selectedHomework?.isAiEvaluable == true) {
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .background(Color(0xFFE8F5E9), shape = RoundedCornerShape(12.dp))
-                                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                                ) {
-                                    Text(
-                                        text = "AI Evaluable",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF2E7D32)
-                                    )
-                                }
+                            Spacer(modifier = Modifier.width(spacing.sm))
+                            Column(modifier = Modifier.weight(1f, fill = false)) {
+                                Text(
+                                    text = "REFERENCE DEMONSTRATION",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = scheme.primary
+                                )
+                                Text(
+                                    text = reference?.title
+                                        ?: uiState.selectedHomework?.topic
+                                        ?: "Instructor Demonstration Video",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = scheme.onSurface
+                                )
                             }
                         }
 
-                        // Category & Difficulty badges
-                        if (reference != null) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Box(
-                                    modifier = Modifier
-                                        .background(SoftLavenderBadge, shape = RoundedCornerShape(8.dp))
-                                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                                ) {
-                                    Text(
-                                        text = reference.category,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = DeepPlum
-                                    )
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .background(CreamBackground, shape = RoundedCornerShape(8.dp))
-                                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                                ) {
-                                    Text(
-                                        text = reference.difficultyLevel ?: "All Levels",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = MediumMaroonText
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        // Video Player (TextureView Streaming)
-                        if (!refVideoUrl.isNullOrBlank()) {
-                            SubmissionVideoPlayer(
-                                videoUrl = refVideoUrl,
-                                fileName = reference?.videoFilename ?: "Reference Video"
-                            )
-                        }
-
-                        // Sollukattu Rhythm Guide Box
-                        val sollukattu = reference?.sollukattu
-                        if (!sollukattu.isNullOrBlank()) {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Card(
-                                shape = RoundedCornerShape(14.dp),
-                                colors = CardDefaults.cardColors(containerColor = SoftLavenderBadge),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(24.dp)
-                                            .clip(CircleShape)
-                                            .background(DeepPlum),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text("♪", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "SOLLUKATTU / RHYTHM GUIDE",
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            letterSpacing = 0.8.sp,
-                                            color = DeepPlum
-                                        )
-                                        Text(
-                                            text = sollukattu,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = DarkMaroonText
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        // Description
-                        val desc = reference?.description ?: uiState.selectedHomework?.description
-                        if (!desc.isNullOrBlank()) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = desc,
-                                fontSize = 12.sp,
-                                lineHeight = 17.sp,
-                                color = MutedBodyText
+                        if (uiState.selectedHomework?.isAiEvaluable == true) {
+                            Spacer(modifier = Modifier.width(spacing.xs))
+                            NrityaStatusBadge(
+                                text = "AI Evaluable",
+                                tone = NrityaStatusTone.Success,
+                                bordered = true
                             )
                         }
                     }
+
+                    // Category & Difficulty badges
+                    if (reference != null) {
+                        Spacer(modifier = Modifier.height(spacing.xs))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                            verticalArrangement = Arrangement.spacedBy(spacing.xxs)
+                        ) {
+                            NrityaStatusBadge(
+                                text = reference.category,
+                                tone = NrityaStatusTone.Plum
+                            )
+                            NrityaStatusBadge(
+                                text = reference.difficultyLevel ?: "All Levels",
+                                tone = NrityaStatusTone.Gold
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(spacing.sm))
+
+                    // Video Player (TextureView Streaming)
+                    if (!refVideoUrl.isNullOrBlank()) {
+                        SubmissionVideoPlayer(
+                            videoUrl = refVideoUrl,
+                            fileName = reference?.videoFilename ?: "Reference Video"
+                        )
+                    }
+
+                    // Sollukattu Rhythm Guide Box
+                    val sollukattu = reference?.sollukattu
+                    if (!sollukattu.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(spacing.sm))
+                        NrityaTintedCard(
+                            useWarmAlternate = false,
+                            shape = NrityaShapeTokens.CardNested,
+                            contentPadding = PaddingValues(spacing.sm)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .background(scheme.primary),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    // Vector musical rhythm glyph
+                                    Canvas(modifier = Modifier.size(14.dp)) {
+                                        val w = size.width
+                                        val h = size.height
+                                        drawCircle(
+                                            color = scheme.onPrimary,
+                                            radius = w * 0.19f,
+                                            center = Offset(w * 0.36f, h * 0.72f)
+                                        )
+                                        drawLine(
+                                            color = scheme.onPrimary,
+                                            start = Offset(w * 0.52f, h * 0.72f),
+                                            end = Offset(w * 0.52f, h * 0.16f),
+                                            strokeWidth = 1.8.dp.toPx(),
+                                            cap = StrokeCap.Round
+                                        )
+                                        drawPath(
+                                            path = Path().apply {
+                                                moveTo(w * 0.52f, h * 0.16f)
+                                                quadraticTo(w * 0.85f, h * 0.28f, w * 0.74f, h * 0.48f)
+                                            },
+                                            color = scheme.onPrimary,
+                                            style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round)
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.width(spacing.sm))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "SOLLUKATTU / RHYTHM GUIDE",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = scheme.primary
+                                    )
+                                    Text(
+                                        text = sollukattu,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = scheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Description
+                    val desc = reference?.description ?: uiState.selectedHomework?.description
+                    if (!desc.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(spacing.xs))
+                        Text(
+                            text = desc,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant
+                        )
+                    }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(spacing.md))
             }
 
             // Upload Box Card
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = SoftLavenderBadge),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(20.dp),
-                    horizontalAlignment = Alignment.Start
-                ) {
-                    // Cloud Upload Icon
-                    Canvas(modifier = Modifier.size(24.dp)) {
-                        val w = size.width
-                        val h = size.height
-                        drawPath(
-                            path = Path().apply {
-                                moveTo(w * 0.5f, h * 0.6f)
-                                lineTo(w * 0.5f, h * 0.15f)
-                                moveTo(w * 0.3f, h * 0.35f)
-                                lineTo(w * 0.5f, h * 0.15f)
-                                lineTo(w * 0.7f, h * 0.35f)
-                            },
-                            color = DeepPlum,
-                            style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round)
-                        )
-                        drawPath(
-                            path = Path().apply {
-                                moveTo(w * 0.15f, h * 0.7f)
-                                cubicTo(0f, h * 0.7f, 0f, h, w * 0.5f, h)
-                                cubicTo(w, h, w, h * 0.7f, w * 0.85f, h * 0.7f)
-                            },
-                            color = DeepPlum,
-                            style = Stroke(width = 1.8.dp.toPx())
-                        )
+            NrityaTintedCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(scheme.surface),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Canvas(modifier = Modifier.size(22.dp)) {
+                            val w = size.width
+                            val h = size.height
+                            drawPath(
+                                path = Path().apply {
+                                    moveTo(w * 0.5f, h * 0.65f)
+                                    lineTo(w * 0.5f, h * 0.15f)
+                                    moveTo(w * 0.28f, h * 0.36f)
+                                    lineTo(w * 0.5f, h * 0.15f)
+                                    lineTo(w * 0.72f, h * 0.36f)
+                                },
+                                color = scheme.primary,
+                                style = Stroke(
+                                    width = 1.8.dp.toPx(),
+                                    cap = StrokeCap.Round,
+                                    join = StrokeJoin.Round
+                                )
+                            )
+                            drawPath(
+                                path = Path().apply {
+                                    moveTo(w * 0.16f, h * 0.68f)
+                                    cubicTo(0f, h * 0.68f, 0f, h * 0.94f, w * 0.5f, h * 0.94f)
+                                    cubicTo(w, h * 0.94f, w, h * 0.68f, w * 0.84f, h * 0.68f)
+                                },
+                                color = scheme.primary,
+                                style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round)
+                            )
+                        }
                     }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
+                    Spacer(modifier = Modifier.width(spacing.sm))
                     Text(
                         text = "Add a practice recording",
-                        fontFamily = FontFamily.Serif,
-                        fontSize = 22.sp,
-                        color = DarkMaroonText
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = scheme.onSurface
                     )
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    Text(
-                        text = "Choose a video or document from your device.",
-                        fontSize = 13.sp,
-                        color = MutedBodyText
-                    )
-
-                    Text(
-                        text = "MP4, MOV or PDF · up to 100 MB",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MediumMaroonText
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    OutlinedButton(
-                        onClick = onChooseFileClick,
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = CardBackground,
-                            contentColor = DarkMaroonText
-                        ),
-                        border = BorderStroke(1.dp, CardBorder),
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                    ) {
-                        Text(
-                            text = if (uiState.isFileAttached) "Choose another file" else "Select file from device",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = DarkMaroonText
-                        )
-                    }
                 }
+
+                Spacer(modifier = Modifier.height(spacing.xs))
+
+                Text(
+                    text = "Choose a video or document from your device.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant
+                )
+
+                Spacer(modifier = Modifier.height(spacing.xxs))
+
+                Text(
+                    text = "MP4, MOV or PDF · up to 100 MB",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = extended.onGoldContainer
+                )
+
+                Spacer(modifier = Modifier.height(spacing.md))
+
+                NrityaSecondaryButton(
+                    text = if (uiState.isFileAttached) "Choose another file" else "Select file from device",
+                    onClick = onChooseFileClick,
+                    contentColor = scheme.onSurface,
+                    borderColor = extended.cardBorder
+                )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(spacing.md))
 
             // Uploaded File Card (if attached)
             if (uiState.isFileAttached) {
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = CardBackground),
-                    border = BorderStroke(1.dp, CardBorder),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp)
+                NrityaCard {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = uiState.attachedFileName,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = DarkMaroonText
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = uiState.attachedFileDetails,
-                                    fontSize = 12.sp,
-                                    color = MutedBodyText
-                                )
-                            }
-
-                            // Checkmark Icon
-                            Box(
-                                modifier = Modifier
-                                    .size(22.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFFE8F5E9)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Canvas(modifier = Modifier.size(12.dp)) {
-                                    val w = size.width
-                                    val h = size.height
-                                    drawPath(
-                                        path = Path().apply {
-                                            moveTo(0f, h * 0.5f)
-                                            lineTo(w * 0.35f, h * 0.85f)
-                                            lineTo(w, h * 0.2f)
-                                        },
-                                        color = Color(0xFF2E7D32),
-                                        style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round)
-                                    )
-                                }
-                            }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = uiState.attachedFileName,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = scheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = uiState.attachedFileDetails,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = scheme.onSurfaceVariant
+                            )
                         }
 
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.width(spacing.xs))
 
+                        Box(
+                            modifier = Modifier
+                                .size(26.dp)
+                                .clip(CircleShape)
+                                .background(extended.successContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Canvas(modifier = Modifier.size(13.dp)) {
+                                val w = size.width
+                                val h = size.height
+                                drawPath(
+                                    path = Path().apply {
+                                        moveTo(w * 0.1f, h * 0.5f)
+                                        lineTo(w * 0.4f, h * 0.82f)
+                                        lineTo(w * 0.92f, h * 0.2f)
+                                    },
+                                    color = extended.success,
+                                    style = Stroke(width = 1.9.dp.toPx(), cap = StrokeCap.Round)
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(spacing.xs))
+
+                    Box(
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(NrityaShapeTokens.Badge)
+                            .clickable { onRemoveFileClick() }
+                            .padding(horizontal = 4.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
                         Text(
                             text = "Remove file",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFFC62828),
-                            modifier = Modifier.clickable { onRemoveFileClick() }
+                            style = MaterialTheme.typography.labelLarge,
+                            color = extended.error
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(spacing.md))
             }
 
             val isSubmissionReviewed = uiState.hasReview ||
                 uiState.submissionStatus.equals("Reviewed", ignoreCase = true) ||
                 !uiState.reviewedFeedback.isNullOrBlank()
 
-            // AI Movement Analysis Status Banner (shows genuine QUEUED / PROCESSING / FAILED / Awaiting Instructor Review without 0% placeholder scores)
+            // AI Movement Analysis Status Banner (QUEUED / PROCESSING / FAILED / READY FOR REVIEW)
             val studentAi = uiState.aiAnalysis
             val studentAiStatus = studentAi?.status?.trim()?.uppercase()
             if (studentAi != null && (!isSubmissionReviewed || studentAiStatus != "COMPLETED")) {
-                val (aiBg, aiBorder, aiTitle, aiBody) = when (studentAiStatus) {
-                    "PROCESSING" -> listOf(
-                        SoftLavenderBadge,
-                        CardBorder,
-                        "AI MOVEMENT ANALYSIS · PROCESSING",
-                        "Evaluating your dance posture, araimandi depth, and timing. Results will be shared with your instructor once complete."
+                val (aiBg, aiBorder, aiAccent, aiTitle, aiBody) = when (studentAiStatus) {
+                    "PROCESSING" -> AiBannerTokens(
+                        container = scheme.primaryContainer,
+                        border = extended.cardBorder,
+                        accent = scheme.primary,
+                        title = "AI MOVEMENT ANALYSIS · PROCESSING",
+                        body = "Evaluating your dance posture, araimandi depth, and timing. Results will be shared with your instructor once complete."
                     )
-                    "QUEUED" -> listOf(
-                        SoftLavenderBadge,
-                        CardBorder,
-                        "AI MOVEMENT ANALYSIS · QUEUED",
-                        "Your practice recording is queued for automated movement evaluation."
+                    "QUEUED" -> AiBannerTokens(
+                        container = scheme.primaryContainer,
+                        border = extended.cardBorder,
+                        accent = scheme.primary,
+                        title = "AI MOVEMENT ANALYSIS · QUEUED",
+                        body = "Your practice recording is queued for automated movement evaluation."
                     )
-                    "FAILED" -> listOf(
-                        Color(0xFFFFEBEE),
-                        Color(0xFFFFCDD2),
-                        "AI MOVEMENT ANALYSIS · UNAVAILABLE",
-                        studentAi.errorMessage?.takeIf { it.isNotBlank() }
+                    "FAILED" -> AiBannerTokens(
+                        container = extended.errorContainer,
+                        border = extended.errorBorder,
+                        accent = extended.error,
+                        title = "AI MOVEMENT ANALYSIS · UNAVAILABLE",
+                        body = studentAi.errorMessage?.takeIf { it.isNotBlank() }
                             ?: "Automated movement evaluation could not complete for this recording."
                     )
-                    "COMPLETED" -> listOf(
-                        Color(0xFFE8F5E9),
-                        Color(0xFFC8E6C9),
-                        "AI MOVEMENT ANALYSIS · READY FOR REVIEW",
-                        "Movement evaluation is complete and awaiting your instructor's approval before feedback is published."
+                    "COMPLETED" -> AiBannerTokens(
+                        container = extended.successContainer,
+                        border = extended.successBorder,
+                        accent = extended.success,
+                        title = "AI MOVEMENT ANALYSIS · READY FOR REVIEW",
+                        body = "Movement evaluation is complete and awaiting your instructor's approval before feedback is published."
                     )
-                    else -> listOf(
-                        SoftLavenderBadge,
-                        CardBorder,
-                        "AI MOVEMENT ANALYSIS",
-                        "Status: ${studentAi.status}"
+                    else -> AiBannerTokens(
+                        container = scheme.primaryContainer,
+                        border = extended.cardBorder,
+                        accent = scheme.primary,
+                        title = "AI MOVEMENT ANALYSIS",
+                        body = "Status: ${studentAi.status}"
                     )
                 }
 
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = aiBg as Color),
-                    border = BorderStroke(1.dp, aiBorder as Color),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 16.dp)
+                NrityaCard(
+                    containerColor = aiBg,
+                    borderColor = aiBorder,
+                    shape = NrityaShapeTokens.CardNested,
+                    contentPadding = PaddingValues(spacing.md)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            if (studentAiStatus == "QUEUED" || studentAiStatus == "PROCESSING") {
-                                CircularProgressIndicator(
-                                    color = DeepPlum,
-                                    strokeWidth = 2.dp,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            } else {
-                                Text("✨", fontSize = 13.sp)
-                            }
-                            Text(
-                                text = aiTitle as String,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.8.sp,
-                                color = if (studentAiStatus == "FAILED") Color(0xFFC62828) else DeepPlum
+                        if (studentAiStatus == "QUEUED" || studentAiStatus == "PROCESSING") {
+                            CircularProgressIndicator(
+                                color = aiAccent,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(16.dp)
                             )
+                        } else {
+                            SparkleMotifIcon(color = aiAccent)
                         }
-                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = aiBody as String,
-                            fontSize = 12.sp,
-                            lineHeight = 18.sp,
-                            color = DarkMaroonText
+                            text = aiTitle,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = aiAccent
                         )
-                        if ((studentAiStatus == "FAILED" || studentAiStatus == "QUEUED") && uiState.selectedSubmissionId != null) {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            OutlinedButton(
-                                onClick = onRetryAiClick,
-                                enabled = !uiState.isRetryingAi,
-                                border = BorderStroke(1.dp, DeepPlum),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Text(
-                                    text = if (uiState.isRetryingAi) "Running AI Analysis..." else if (studentAiStatus == "FAILED") "Retry AI Analysis" else "Run Analysis Now",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = DeepPlum
-                                )
-                            }
-                        }
+                    }
+                    Spacer(modifier = Modifier.height(spacing.xs))
+                    Text(
+                        text = aiBody,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurface
+                    )
+                    if ((studentAiStatus == "FAILED" || studentAiStatus == "QUEUED") && uiState.selectedSubmissionId != null) {
+                        Spacer(modifier = Modifier.height(spacing.sm))
+                        NrityaSecondaryButton(
+                            text = when {
+                                uiState.isRetryingAi -> "Running AI Analysis..."
+                                studentAiStatus == "FAILED" -> "Retry AI Analysis"
+                                else -> "Run Analysis Now"
+                            },
+                            onClick = onRetryAiClick,
+                            enabled = !uiState.isRetryingAi,
+                            contentColor = aiAccent,
+                            borderColor = aiAccent
+                        )
                     }
                 }
+
+                Spacer(modifier = Modifier.height(spacing.md))
             }
 
             // 1. Common "Review & Feedback" Section
             if (isSubmissionReviewed) {
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFBF7F2)),
-                    border = BorderStroke(1.dp, CardBorder),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 16.dp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(18.dp)
+                NrityaTintedCard(useWarmAlternate = true) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Section Header: "Review & Feedback"
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Review & Feedback",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = scheme.onSurface
+                            )
+                            val reviewer = uiState.reviewerName
+                            if (!reviewer.isNullOrBlank()) {
+                                Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = "Review & Feedback",
-                                    fontFamily = FontFamily.Serif,
-                                    fontSize = 20.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = DarkMaroonText
+                                    text = buildString {
+                                        append("Reviewed by $reviewer")
+                                        if (!uiState.reviewedAt.isNullOrBlank()) {
+                                            append(" · ${uiState.reviewedAt}")
+                                        }
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = extended.onGoldContainer
                                 )
-                                val reviewer = uiState.reviewerName
-                                if (!reviewer.isNullOrBlank()) {
-                                    Spacer(modifier = Modifier.height(2.dp))
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.width(spacing.xs))
+
+                        NrityaStatusBadge(
+                            text = "Reviewed",
+                            tone = NrityaStatusTone.Success,
+                            bordered = true
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(spacing.sm))
+                    NrityaKolamDivider()
+
+                    val parsedReview = remember(
+                        uiState.reviewedFeedback,
+                        uiState.reviewedNextStep,
+                        uiState.aiAnalysis
+                    ) {
+                        parseStudentReview(
+                            reviewedFeedback = uiState.reviewedFeedback,
+                            reviewedNextStep = uiState.reviewedNextStep,
+                            aiStrengths = uiState.aiAnalysis?.strengths.orEmpty(),
+                            aiImprovements = uiState.aiAnalysis?.areasForImprovement.orEmpty()
+                        )
+                    }
+
+                    // Actual Instructor Written Comments
+                    if (parsedReview.instructorComment.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(spacing.md))
+                        Text(
+                            text = "INSTRUCTOR COMMENTS",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = scheme.primary
+                        )
+                        Spacer(modifier = Modifier.height(spacing.xxs))
+                        Text(
+                            text = parsedReview.instructorComment,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = scheme.onSurface
+                        )
+                    }
+
+                    // Instructor's Actionable Next Step
+                    if (parsedReview.actionableNextStep.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(spacing.md))
+                        Text(
+                            text = "ACTIONABLE NEXT STEP",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = scheme.primary
+                        )
+                        Spacer(modifier = Modifier.height(spacing.xxs))
+                        Text(
+                            text = parsedReview.actionableNextStep,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurface
+                        )
+                    }
+
+                    // Useful AI-Generated Observations Approved by Instructor
+                    val showAiObservations = (uiState.isAiValidated || isSubmissionReviewed) &&
+                        (parsedReview.approvedAiStrengths.isNotEmpty() || parsedReview.approvedAiImprovements.isNotEmpty())
+
+                    if (showAiObservations) {
+                        Spacer(modifier = Modifier.height(spacing.md))
+                        HorizontalDivider(color = extended.cardBorder, thickness = 1.dp)
+                        Spacer(modifier = Modifier.height(spacing.sm))
+
+                        NrityaTintedCard(
+                            useWarmAlternate = false,
+                            shape = NrityaShapeTokens.CardNested,
+                            contentPadding = PaddingValues(spacing.md)
+                        ) {
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                                itemVerticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    SparkleMotifIcon(color = scheme.primary)
+                                    Spacer(modifier = Modifier.width(spacing.xs))
                                     Text(
-                                        text = buildString {
-                                            append("Reviewed by $reviewer")
-                                            if (!uiState.reviewedAt.isNullOrBlank()) {
-                                                append(" · ${uiState.reviewedAt}")
-                                            }
-                                        },
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = MediumMaroonText
+                                        text = "AI MOVEMENT OBSERVATIONS",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = scheme.primary
                                     )
                                 }
-                            }
-
-                            Spacer(modifier = Modifier.width(8.dp))
-
-                            Box(
-                                modifier = Modifier
-                                    .background(Color(0xFFE8F5E9), shape = RoundedCornerShape(12.dp))
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = "Reviewed",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF2E7D32)
+                                NrityaStatusBadge(
+                                    text = "Instructor-Approved",
+                                    tone = NrityaStatusTone.Success
                                 )
                             }
-                        }
 
-                        val parsedReview = remember(
-                            uiState.reviewedFeedback,
-                            uiState.reviewedNextStep,
-                            uiState.aiAnalysis
-                        ) {
-                            parseStudentReview(
-                                reviewedFeedback = uiState.reviewedFeedback,
-                                reviewedNextStep = uiState.reviewedNextStep,
-                                aiStrengths = uiState.aiAnalysis?.strengths.orEmpty(),
-                                aiImprovements = uiState.aiAnalysis?.areasForImprovement.orEmpty()
-                            )
-                        }
-
-                        // Actual Instructor Written Comments
-                        if (parsedReview.instructorComment.isNotBlank()) {
-                            Spacer(modifier = Modifier.height(14.dp))
-                            Text(
-                                text = "INSTRUCTOR COMMENTS",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.8.sp,
-                                color = DeepPlum
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = parsedReview.instructorComment,
-                                fontSize = 13.sp,
-                                lineHeight = 19.sp,
-                                color = DarkMaroonText
-                            )
-                        }
-
-                        // Instructor's Actionable Next Step
-                        if (parsedReview.actionableNextStep.isNotBlank()) {
-                            Spacer(modifier = Modifier.height(14.dp))
-                            Text(
-                                text = "ACTIONABLE NEXT STEP",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.8.sp,
-                                color = DeepPlum
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = parsedReview.actionableNextStep,
-                                fontSize = 12.sp,
-                                lineHeight = 18.sp,
-                                color = DarkMaroonText
-                            )
-                        }
-
-                        // Useful AI-Generated Observations Approved by Instructor (Without scores, percentages or keyframes)
-                        val showAiObservations = (uiState.isAiValidated || isSubmissionReviewed) &&
-                            (parsedReview.approvedAiStrengths.isNotEmpty() || parsedReview.approvedAiImprovements.isNotEmpty())
-
-                        if (showAiObservations) {
-                            Spacer(modifier = Modifier.height(14.dp))
-                            HorizontalDivider(color = CardBorder, thickness = 1.dp)
-                            Spacer(modifier = Modifier.height(12.dp))
-
-                            Card(
-                                shape = RoundedCornerShape(14.dp),
-                                colors = CardDefaults.cardColors(containerColor = SoftLavenderBadge),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(modifier = Modifier.padding(14.dp)) {
+                            if (parsedReview.approvedAiStrengths.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(spacing.sm))
+                                Text(
+                                    text = "Observed Strengths",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = extended.success
+                                )
+                                Spacer(modifier = Modifier.height(spacing.xxs))
+                                parsedReview.approvedAiStrengths.forEach { item ->
                                     Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 3.dp),
+                                        verticalAlignment = Alignment.Top
                                     ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.weight(1f, fill = false)
-                                        ) {
-                                            Text("✨", fontSize = 13.sp)
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text(
-                                                text = "AI MOVEMENT OBSERVATIONS",
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                letterSpacing = 0.8.sp,
-                                                color = DeepPlum
-                                            )
-                                        }
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Box(
-                                            modifier = Modifier
-                                                .background(Color(0xFFE8F5E9), shape = RoundedCornerShape(8.dp))
-                                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                                        ) {
-                                            Text(
-                                                text = "Instructor-Approved",
-                                                fontSize = 9.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color(0xFF2E7D32)
-                                            )
-                                        }
-                                    }
-
-                                    if (parsedReview.approvedAiStrengths.isNotEmpty()) {
-                                        Spacer(modifier = Modifier.height(8.dp))
                                         Text(
-                                            text = "Observed Strengths:",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = Color(0xFF2E7D32)
+                                            text = "✓",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = extended.success
                                         )
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        parsedReview.approvedAiStrengths.forEach { item ->
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(vertical = 2.dp),
-                                                verticalAlignment = Alignment.Top
-                                            ) {
-                                                Text("✓", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Text(
-                                                    text = item,
-                                                    fontSize = 12.sp,
-                                                    lineHeight = 16.sp,
-                                                    color = DarkMaroonText
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    if (parsedReview.approvedAiImprovements.isNotEmpty()) {
-                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Spacer(modifier = Modifier.width(spacing.xs))
                                         Text(
-                                            text = "Form & Alignment Suggestions:",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = Color(0xFFA05C1C)
+                                            text = item,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = scheme.onSurface
                                         )
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        parsedReview.approvedAiImprovements.forEach { item ->
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(vertical = 2.dp),
-                                                verticalAlignment = Alignment.Top
-                                            ) {
-                                                Text("💡", fontSize = 11.sp)
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Text(
-                                                    text = item,
-                                                    fontSize = 12.sp,
-                                                    lineHeight = 16.sp,
-                                                    color = DarkMaroonText
-                                                )
-                                            }
-                                        }
                                     }
                                 }
                             }
-                        }
 
-                        // Instructor's Evaluation Checklist
-                        if (uiState.reviewedChecklist.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(14.dp))
-                            HorizontalDivider(color = CardBorder, thickness = 1.dp)
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = "EVALUATION CHECKLIST",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.8.sp,
-                                color = DeepPlum
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            uiState.reviewedChecklist.forEach { item ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 3.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = if (item.isChecked) "✓" else "○",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (item.isChecked) Color(0xFF2E7D32) else Color(0xFF9E9E9E)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = item.title,
-                                        fontSize = 12.sp,
-                                        color = DarkMaroonText,
-                                        fontWeight = if (item.isChecked) FontWeight.SemiBold else FontWeight.Normal
-                                    )
+                            if (parsedReview.approvedAiImprovements.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(spacing.sm))
+                                Text(
+                                    text = "Form & Alignment Suggestions",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = extended.warning
+                                )
+                                Spacer(modifier = Modifier.height(spacing.xxs))
+                                parsedReview.approvedAiImprovements.forEach { item ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 3.dp),
+                                        verticalAlignment = Alignment.Top
+                                    ) {
+                                        // Clean diamond motif indicator replacing emoji
+                                        Canvas(
+                                            modifier = Modifier
+                                                .padding(top = 5.dp)
+                                                .size(8.dp)
+                                        ) {
+                                            val w = size.width
+                                            val h = size.height
+                                            drawPath(
+                                                path = Path().apply {
+                                                    moveTo(w / 2f, 0f)
+                                                    lineTo(w, h / 2f)
+                                                    lineTo(w / 2f, h)
+                                                    lineTo(0f, h / 2f)
+                                                    close()
+                                                },
+                                                color = extended.warning
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(spacing.xs))
+                                        Text(
+                                            text = item,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = scheme.onSurface
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
+
+                    // Instructor's Evaluation Checklist
+                    if (uiState.reviewedChecklist.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(spacing.md))
+                        HorizontalDivider(color = extended.cardBorder, thickness = 1.dp)
+                        Spacer(modifier = Modifier.height(spacing.sm))
+                        Text(
+                            text = "EVALUATION CHECKLIST",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = scheme.primary
+                        )
+                        Spacer(modifier = Modifier.height(spacing.xs))
+                        uiState.reviewedChecklist.forEach { item ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (item.isChecked) "✓" else "○",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (item.isChecked) extended.success else scheme.outline
+                                )
+                                Spacer(modifier = Modifier.width(spacing.xs))
+                                Text(
+                                    text = item.title,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = scheme.onSurface,
+                                    fontWeight = if (item.isChecked) FontWeight.SemiBold else FontWeight.Normal
+                                )
+                            }
+                        }
+                    }
                 }
+
+                Spacer(modifier = Modifier.height(spacing.md))
             }
 
             // 2. Student's Own Note (Kept strictly separate from Review & Feedback)
             if (isSubmissionReviewed && uiState.instructorNote.isNotBlank()) {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFF3ECE5)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 16.dp)
+                NrityaCard(
+                    containerColor = extended.warmSurface,
+                    borderColor = extended.cardBorder,
+                    shape = NrityaShapeTokens.CardNested,
+                    contentPadding = PaddingValues(spacing.md)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "YOUR SUBMISSION NOTE",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.8.sp,
-                                color = DeepPlum
-                            )
-                            Text(
-                                text = "Sent with practice video",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = MediumMaroonText
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(6.dp))
-
                         Text(
-                            text = "\"${uiState.instructorNote}\"",
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
-                            fontStyle = FontStyle.Italic,
-                            color = DarkMaroonText
+                            text = "YOUR SUBMISSION NOTE",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = scheme.primary
+                        )
+                        Text(
+                            text = "Sent with practice video",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = extended.onGoldContainer
                         )
                     }
+
+                    Spacer(modifier = Modifier.height(spacing.xs))
+
+                    Text(
+                        text = "\"${uiState.instructorNote}\"",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontStyle = FontStyle.Italic,
+                        color = scheme.onSurface
+                    )
                 }
+
+                Spacer(modifier = Modifier.height(spacing.md))
             }
 
             // "A note for your instructor" Field (Editable input when submitting / resubmitting)
             Text(
-                text = if (isSubmissionReviewed) "A note for your instructor (for resubmission)" else "A note for your instructor",
-                fontSize = 13.sp,
+                text = if (isSubmissionReviewed) {
+                    "A note for your instructor (for resubmission)"
+                } else {
+                    "A note for your instructor"
+                },
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
-                color = DarkMaroonText
+                color = scheme.onSurface
             )
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(spacing.xs))
 
             OutlinedTextField(
                 value = uiState.instructorNote,
@@ -1148,81 +1049,86 @@ fun SubmitAssignmentContent(
                 placeholder = {
                     Text(
                         text = "e.g. My count feels steadier now. I'd love help with posture in the third speed set.",
-                        fontSize = 12.sp,
-                        color = MutedBodyText
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant
                     )
                 },
-                shape = RoundedCornerShape(16.dp),
+                shape = NrityaShapeTokens.CardNested,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = CardBackground,
-                    unfocusedContainerColor = CardBackground,
-                    focusedBorderColor = DeepPlum,
-                    unfocusedBorderColor = CardBorder
+                    focusedContainerColor = scheme.surface,
+                    unfocusedContainerColor = scheme.surface,
+                    focusedTextColor = scheme.onSurface,
+                    unfocusedTextColor = scheme.onSurface,
+                    focusedBorderColor = scheme.primary,
+                    unfocusedBorderColor = extended.cardBorder,
+                    cursorColor = scheme.primary
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(spacing.md))
 
-            // Consent Checkbox Row
+            // Consent Checkbox Row (48.dp touch target)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .defaultMinSize(minHeight = 48.dp)
+                    .clip(NrityaShapeTokens.Badge)
                     .clickable { onToggleConsentClick() }
+                    .padding(vertical = spacing.xs)
             ) {
-                Canvas(modifier = Modifier.size(20.dp)) {
+                Canvas(modifier = Modifier.size(22.dp)) {
                     val r = size.width / 2
                     if (uiState.isConsentChecked) {
-                        drawCircle(color = Color(0xFF2E7D32), radius = r)
+                        drawCircle(color = extended.success, radius = r)
                         drawPath(
                             path = Path().apply {
                                 moveTo(r * 0.5f, r)
                                 lineTo(r * 0.85f, r * 1.35f)
                                 lineTo(r * 1.5f, r * 0.65f)
                             },
-                            color = Color.White,
+                            color = extended.onSuccess,
                             style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
                         )
                     } else {
-                        drawCircle(color = CardBorder, radius = r, style = Stroke(width = 1.5.dp.toPx()))
+                        drawCircle(
+                            color = extended.cardBorder,
+                            radius = r,
+                            style = Stroke(width = 1.6.dp.toPx())
+                        )
                     }
                 }
 
-                Spacer(modifier = Modifier.width(10.dp))
+                Spacer(modifier = Modifier.width(spacing.sm))
 
                 Text(
                     text = "I consent to sharing this recording with my instructor for learning feedback.",
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                    color = DarkMaroonText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(spacing.sm))
 
             // Privacy Notice Box
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = SoftLavenderBadge),
-                modifier = Modifier.fillMaxWidth()
+            NrityaTintedCard(
+                shape = NrityaShapeTokens.CardNested,
+                contentPadding = PaddingValues(spacing.md)
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(28.dp)
+                            .size(32.dp)
                             .clip(CircleShape)
-                            .background(CardBackground),
+                            .background(scheme.surface),
                         contentAlignment = Alignment.Center
                     ) {
-                        // Shield Icon
-                        Canvas(modifier = Modifier.size(14.dp)) {
+                        Canvas(modifier = Modifier.size(16.dp)) {
                             val w = size.width
                             val h = size.height
                             drawPath(
@@ -1235,32 +1141,31 @@ fun SubmitAssignmentContent(
                                     lineTo(0f, h * 0.25f)
                                     close()
                                 },
-                                color = DeepPlum,
-                                style = Stroke(width = 1.5.dp.toPx())
+                                color = scheme.primary,
+                                style = Stroke(width = 1.6.dp.toPx())
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.width(10.dp))
+                    Spacer(modifier = Modifier.width(spacing.sm))
 
                     Text(
                         text = uiState.privacyNotice,
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp,
-                        color = DeepPlum,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onPrimaryContainer,
                         modifier = Modifier.weight(1f)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(spacing.lg))
 
             // Real-time Upload Progress Indicator
             if (uiState.isSubmitting) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 12.dp)
+                        .padding(bottom = spacing.sm)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1269,72 +1174,47 @@ fun SubmitAssignmentContent(
                     ) {
                         Text(
                             text = uiState.uploadProgressText ?: "Uploading recording...",
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = DeepPlum
+                            color = scheme.primary
                         )
                         if (uiState.uploadProgress > 0f) {
                             Text(
                                 text = "${(uiState.uploadProgress * 100).toInt()}%",
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = DeepPlum
+                                color = scheme.primary
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(spacing.xs))
                     LinearProgressIndicator(
                         progress = { uiState.uploadProgress.coerceIn(0f, 1f) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(6.dp)
                             .clip(RoundedCornerShape(3.dp)),
-                        color = DeepPlum,
-                        trackColor = SoftLavenderBadge
+                        color = scheme.primary,
+                        trackColor = scheme.primaryContainer
                     )
                 }
             }
 
-            // Primary Action Button ("Submit to Meera" / "Submit to Instructor")
-            Button(
+            // Primary Action Button
+            NrityaPrimaryButton(
+                text = when {
+                    uiState.isSubmitting -> uiState.uploadProgressText ?: "Uploading Practice..."
+                    uiState.submissionStatus != null -> "Resubmit Practice"
+                    else -> uiState.submitButtonText
+                },
                 onClick = onSubmitClick,
                 enabled = !uiState.isSubmitting,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = DarkMaroonText,
-                    contentColor = Color.White
-                ),
-                shape = RoundedCornerShape(26.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-            ) {
-                if (uiState.isSubmitting) {
-                    CircularProgressIndicator(
-                        color = Color.White,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = uiState.uploadProgressText ?: "Uploading Practice...",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                } else {
-                    Row(
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (uiState.submissionStatus != null) "Resubmit Practice" else uiState.submitButtonText,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        // Send Paperplane Icon
-                        Canvas(modifier = Modifier.size(16.dp)) {
+                isLoading = uiState.isSubmitting,
+                containerColor = scheme.onBackground,
+                contentColor = scheme.background,
+                leadingContent = if (!uiState.isSubmitting) {
+                    {
+                        Canvas(modifier = Modifier.size(15.dp)) {
                             val w = size.width
                             val h = size.height
                             drawPath(
@@ -1345,32 +1225,53 @@ fun SubmitAssignmentContent(
                                     lineTo(w * 0.3f, h * 0.5f)
                                     close()
                                 },
-                                color = Color.White
+                                color = scheme.background
                             )
                         }
+                        Spacer(modifier = Modifier.width(spacing.xs))
                     }
+                } else {
+                    null
                 }
-            }
-
-            if (uiState.isSubmitting && uiState.uploadProgress > 0f) {
-                Spacer(modifier = Modifier.height(10.dp))
-                LinearProgressIndicator(
-                    progress = { uiState.uploadProgress },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(3.dp)),
-                    color = DeepPlum,
-                    trackColor = SoftLavenderBadge
-                )
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
+            )
         }
     }
 }
 
+private data class AiBannerTokens(
+    val container: Color,
+    val border: Color,
+    val accent: Color,
+    val title: String,
+    val body: String
+)
+
+@Composable
+private fun SparkleMotifIcon(
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier.size(16.dp)) {
+        val w = size.width
+        val h = size.height
+        val cx = w / 2f
+        val cy = h / 2f
+        drawPath(
+            path = Path().apply {
+                moveTo(cx, 0f)
+                quadraticTo(cx * 1.15f, cy * 0.85f, w, cy)
+                quadraticTo(cx * 1.15f, cy * 1.15f, cx, h)
+                quadraticTo(cx * 0.85f, cy * 1.15f, 0f, cy)
+                quadraticTo(cx * 0.85f, cy * 0.85f, cx, 0f)
+                close()
+            },
+            color = color
+        )
+    }
+}
+
 @Preview(showBackground = true)
+@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun SubmitAssignmentScreenPreview() {
     NritahubTheme {

@@ -1,14 +1,17 @@
 package com.simats.nritahub.ui.adminprofile
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
+import android.content.res.Configuration
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,47 +20,44 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.simats.nritahub.ui.admin.AdminBottomNavigationBar
 import com.simats.nritahub.ui.admin.AdminTab
-import com.simats.nritahub.ui.theme.CardBackground
-import com.simats.nritahub.ui.theme.CardBorder
-import com.simats.nritahub.ui.theme.CreamBackground
-import com.simats.nritahub.ui.theme.DarkMaroonText
-import com.simats.nritahub.ui.theme.DeepPlum
-import com.simats.nritahub.ui.theme.MediumMaroonText
-import com.simats.nritahub.ui.theme.MutedBodyText
+import com.simats.nritahub.ui.components.NrityaCard
+import com.simats.nritahub.ui.components.NrityaKolamDivider
+import com.simats.nritahub.ui.components.NrityaMiniTalaAccent
+import com.simats.nritahub.ui.components.NrityaMudraBadge
+import com.simats.nritahub.ui.components.NrityaMudraKind
+import com.simats.nritahub.ui.components.NrityaPrimaryButton
+import com.simats.nritahub.ui.components.NrityaSecondaryButton
+import com.simats.nritahub.ui.components.NrityaSectionHeader
+import com.simats.nritahub.ui.components.NrityaStatusBadge
+import com.simats.nritahub.ui.components.NrityaStatusTone
+import com.simats.nritahub.ui.components.NrityaTempleCrestBadge
+import com.simats.nritahub.ui.components.NrityaTintedCard
+import com.simats.nritahub.ui.theme.NrityaShapeTokens
+import com.simats.nritahub.ui.theme.NrityaSpacing
+import com.simats.nritahub.ui.theme.NrityaTheme
 import com.simats.nritahub.ui.theme.NritahubTheme
-import com.simats.nritahub.ui.theme.SoftLavenderBadge
 
 @Composable
 fun AdministratorProfileScreen(
@@ -75,50 +75,48 @@ fun AdministratorProfileScreen(
     }
 
     if (showLogoutDialog) {
+        val scheme = MaterialTheme.colorScheme
         AlertDialog(
             onDismissRequest = { showLogoutDialog = false },
             title = {
                 Text(
                     text = "Log out",
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Serif,
-                    fontSize = 18.sp,
-                    color = DarkMaroonText
+                    style = MaterialTheme.typography.titleLarge,
+                    color = scheme.onSurface
                 )
             },
             text = {
                 Text(
                     text = "Are you sure you want to log out?",
-                    fontSize = 14.sp,
-                    color = MutedBodyText
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant
                 )
             },
             confirmButton = {
-                Button(
+                NrityaPrimaryButton(
+                    text = "Logout",
                     onClick = {
                         showLogoutDialog = false
                         onSignOut()
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = DarkMaroonText,
-                        contentColor = Color.White
-                    ),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("Logout", fontWeight = FontWeight.Bold)
-                }
+                    fillMaxWidth = false,
+                    containerColor = NrityaTheme.colors.darkMaroonAccent,
+                    contentColor = scheme.onPrimary,
+                    shape = MaterialTheme.shapes.small,
+                    minHeight = NrityaSpacing.compactButtonHeight
+                )
             },
             dismissButton = {
-                OutlinedButton(
+                NrityaSecondaryButton(
+                    text = "Cancel",
                     onClick = { showLogoutDialog = false },
-                    border = BorderStroke(1.dp, CardBorder),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("Cancel", color = DeepPlum)
-                }
+                    fillMaxWidth = false,
+                    shape = MaterialTheme.shapes.small,
+                    minHeight = NrityaSpacing.compactButtonHeight
+                )
             },
-            containerColor = CardBackground,
-            shape = RoundedCornerShape(16.dp)
+            containerColor = scheme.surface,
+            shape = NrityaShapeTokens.CardDefault
         )
     }
 
@@ -162,8 +160,13 @@ fun AdministratorProfileContent(
     onSignOutClick: () -> Unit = {},
     onTabSelect: (AdminTab) -> Unit = {}
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val extended = NrityaTheme.colors
+    val spacing = NrityaTheme.spacing
+    val layoutDirection = LocalLayoutDirection.current
+
     Scaffold(
-        containerColor = CreamBackground,
+        containerColor = scheme.background,
         bottomBar = {
             AdminBottomNavigationBar(
                 selectedTab = uiState.selectedTab,
@@ -174,217 +177,210 @@ fun AdministratorProfileContent(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(
+                    start = innerPadding.calculateStartPadding(layoutDirection),
+                    top = innerPadding.calculateTopPadding(),
+                    end = innerPadding.calculateEndPadding(layoutDirection)
+                )
+                .consumeWindowInsets(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp)
+                .padding(
+                    start = spacing.screenHorizontal,
+                    end = spacing.screenHorizontal,
+                    top = spacing.screenVertical,
+                    bottom = innerPadding.calculateBottomPadding() + spacing.xxxl
+                )
         ) {
+            NrityaTempleCrestBadge(label = "ADMINISTRATOR PROFILE")
+
+            Spacer(modifier = Modifier.height(spacing.sm))
+
             // Main Title
             Text(
                 text = uiState.title,
-                fontFamily = FontFamily.Serif,
-                fontSize = 32.sp,
-                color = DarkMaroonText
+                style = MaterialTheme.typography.displaySmall,
+                color = scheme.onSurface
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(spacing.md))
 
             // Administrator Summary Card
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = CardBackground),
-                border = BorderStroke(1.dp, CardBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(20.dp)
+            NrityaTintedCard(useWarmAlternate = true) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(56.dp)
+                                .size(58.dp)
                                 .clip(CircleShape)
-                                .background(SoftLavenderBadge),
+                                .background(scheme.primaryContainer)
+                                .border(1.5.dp, extended.goldAccent, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = uiState.userInitials,
-                                fontSize = 18.sp,
+                                style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = DeepPlum
+                                color = scheme.primary
                             )
                         }
 
-                        Spacer(modifier = Modifier.width(14.dp))
+                        Spacer(modifier = Modifier.width(spacing.md))
 
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = uiState.adminName,
-                                fontFamily = FontFamily.Serif,
-                                fontSize = 22.sp,
+                                style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = DarkMaroonText
+                                color = scheme.onSurface
                             )
 
                             Spacer(modifier = Modifier.height(2.dp))
 
                             Text(
                                 text = uiState.adminTitle,
-                                fontSize = 13.sp,
-                                color = MutedBodyText
+                                style = MaterialTheme.typography.bodySmall,
+                                color = scheme.onSurfaceVariant
                             )
 
-                            Spacer(modifier = Modifier.height(6.dp))
+                            Spacer(modifier = Modifier.height(spacing.xs))
 
-                            Box(
-                                modifier = Modifier
-                                    .background(SoftLavenderBadge, shape = RoundedCornerShape(12.dp))
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = uiState.roleBadge,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = DeepPlum
-                                )
-                            }
+                            NrityaStatusBadge(
+                                text = uiState.roleBadge,
+                                tone = NrityaStatusTone.Plum,
+                                bordered = true
+                            )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    Text(
-                        text = uiState.academyName,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = DeepPlum
+                    Spacer(modifier = Modifier.width(spacing.xs))
+                    NrityaMudraBadge(
+                        kind = NrityaMudraKind.ALAPADMA,
+                        size = 44.dp
                     )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    HorizontalDivider(color = CardBorder, thickness = 1.dp)
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Text(text = "Email address", fontSize = 11.sp, color = MutedBodyText)
-                    Text(text = uiState.emailAddress, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = DarkMaroonText)
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(text = "Mobile number", fontSize = 11.sp, color = MutedBodyText)
-                    Text(text = uiState.mobileNumber, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = DarkMaroonText)
                 }
+
+                Spacer(modifier = Modifier.height(spacing.md))
+
+                Text(
+                    text = uiState.academyName,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.primary
+                )
+
+                Spacer(modifier = Modifier.height(spacing.sm))
+                NrityaKolamDivider()
+                Spacer(modifier = Modifier.height(spacing.sm))
+
+                Text(
+                    text = "Email address",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant
+                )
+                Text(
+                    text = uiState.emailAddress,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurface
+                )
+
+                Spacer(modifier = Modifier.height(spacing.xs))
+
+                Text(
+                    text = "Mobile number",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant
+                )
+                Text(
+                    text = uiState.mobileNumber,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurface
+                )
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(spacing.xl))
 
             // "Admin Privileges & Controls" Section
-            Text(
-                text = "Admin Privileges & System Controls",
-                fontFamily = FontFamily.Serif,
-                fontSize = 22.sp,
-                color = DarkMaroonText
+            NrityaSectionHeader(
+                title = "Admin Privileges & Controls",
+                useEditorialSerif = true,
+                trailingContent = { NrityaMiniTalaAccent() }
             )
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(spacing.xs))
 
-            Box(
-                modifier = Modifier
-                    .background(SoftLavenderBadge, shape = RoundedCornerShape(12.dp))
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
-            ) {
-                Text(
-                    text = uiState.academySummaryBadge,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = DeepPlum
-                )
-            }
+            NrityaStatusBadge(
+                text = uiState.academySummaryBadge,
+                tone = NrityaStatusTone.Plum,
+                bordered = true
+            )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(spacing.sm))
 
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = CardBackground),
-                border = BorderStroke(1.dp, CardBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    uiState.adminPrivileges.forEachIndexed { index, privilege ->
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp)
-                        ) {
-                            Text(
-                                text = privilege.title,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = DarkMaroonText
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = privilege.description,
-                                fontSize = 12.sp,
-                                lineHeight = 17.sp,
-                                color = MutedBodyText
-                            )
-                        }
+            NrityaCard(contentPadding = PaddingValues(0.dp)) {
+                uiState.adminPrivileges.forEachIndexed { index, privilege ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(spacing.md)
+                    ) {
+                        Text(
+                            text = privilege.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = scheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = privilege.description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant
+                        )
+                    }
 
-                        if (index < uiState.adminPrivileges.size - 1) {
-                            HorizontalDivider(
-                                color = CardBorder,
-                                thickness = 1.dp,
-                                modifier = Modifier.padding(horizontal = 16.dp)
-                            )
-                        }
+                    if (index < uiState.adminPrivileges.size - 1) {
+                        HorizontalDivider(
+                            color = extended.cardBorder,
+                            thickness = 1.dp,
+                            modifier = Modifier.padding(horizontal = spacing.md)
+                        )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(spacing.lg))
 
             // Sign Out Button
-            OutlinedButton(
+            NrityaSecondaryButton(
+                text = "Sign out",
                 onClick = onSignOutClick,
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = CardBackground,
-                    contentColor = DeepPlum
-                ),
-                border = BorderStroke(1.dp, CardBorder),
-                shape = RoundedCornerShape(20.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-            ) {
-                Text(
-                    text = "Sign out",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = DeepPlum
-                )
-            }
+                contentColor = extended.error,
+                borderColor = extended.errorBorder
+            )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(spacing.md))
 
             // Footer App Version
             Text(
                 text = uiState.appVersionFooter,
-                fontSize = 11.sp,
-                color = MutedBodyText,
+                style = MaterialTheme.typography.labelSmall,
+                color = extended.mutedFooter,
                 modifier = Modifier.fillMaxWidth()
             )
-
-            Spacer(modifier = Modifier.height(20.dp))
         }
     }
 }
 
 @Preview(showBackground = true)
+@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun AdministratorProfileScreenPreview() {
     NritahubTheme {

@@ -1,14 +1,20 @@
 package com.simats.nritahub.ui.admin
 
-import androidx.compose.foundation.BorderStroke
+import android.content.res.Configuration
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,13 +26,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,22 +48,30 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.simats.nritahub.ui.components.NrityaCard
+import com.simats.nritahub.ui.components.NrityaFeedbackBanner
+import com.simats.nritahub.ui.components.NrityaMiniTalaAccent
+import com.simats.nritahub.ui.components.NrityaMudraBadge
+import com.simats.nritahub.ui.components.NrityaMudraKind
+import com.simats.nritahub.ui.components.NrityaRefreshIconButton
+import com.simats.nritahub.ui.components.NrityaSecondaryButton
+import com.simats.nritahub.ui.components.NrityaSectionHeader
+import com.simats.nritahub.ui.components.NrityaStatusBadge
+import com.simats.nritahub.ui.components.NrityaStatusTone
+import com.simats.nritahub.ui.components.NrityaTalaRhythmLine
+import com.simats.nritahub.ui.components.NrityaTempleCrestBadge
+import com.simats.nritahub.ui.components.NrityaTempleGopuramSilhouette
+import com.simats.nritahub.ui.components.NrityaTintedCard
 import com.simats.nritahub.ui.notifications.NotificationBellButton
-import com.simats.nritahub.ui.theme.CardBackground
-import com.simats.nritahub.ui.theme.CardBorder
-import com.simats.nritahub.ui.theme.CreamBackground
-import com.simats.nritahub.ui.theme.DarkMaroonText
-import com.simats.nritahub.ui.theme.DeepPlum
-import com.simats.nritahub.ui.theme.MediumMaroonText
-import com.simats.nritahub.ui.theme.MutedBodyText
+import com.simats.nritahub.ui.theme.NrityaShapeTokens
+import com.simats.nritahub.ui.theme.NrityaTheme
 import com.simats.nritahub.ui.theme.NritahubTheme
-import com.simats.nritahub.ui.theme.SoftLavenderBadge
 
 @Composable
 fun AdministratorDashboardScreen(
@@ -137,6 +147,7 @@ fun AdministratorDashboardScreen(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AdministratorDashboardContent(
     uiState: AdministratorDashboardUiState,
@@ -147,8 +158,14 @@ fun AdministratorDashboardContent(
     onRefreshClick: () -> Unit = {},
     onNotificationsClick: () -> Unit = {}
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val extended = NrityaTheme.colors
+    val spacing = NrityaTheme.spacing
+    val layoutDirection = LocalLayoutDirection.current
+    val isLightTheme = scheme.background.luminance() > 0.5f
+
     Scaffold(
-        containerColor = CreamBackground,
+        containerColor = scheme.background,
         bottomBar = {
             AdminBottomNavigationBar(
                 selectedTab = uiState.selectedTab,
@@ -159,116 +176,125 @@ fun AdministratorDashboardContent(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(
+                    start = innerPadding.calculateStartPadding(layoutDirection),
+                    top = innerPadding.calculateTopPadding(),
+                    end = innerPadding.calculateEndPadding(layoutDirection)
+                )
+                .consumeWindowInsets(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 14.dp)
+                .padding(
+                    start = spacing.screenHorizontal,
+                    end = spacing.screenHorizontal,
+                    top = spacing.screenVertical,
+                    bottom = innerPadding.calculateBottomPadding() + spacing.xxxl
+                )
         ) {
-            // Academy Overview Header (consistent typography, no squeezed badge or "Admin Control Panel")
+            // Top Utility Row: Temple Crest Branding, Notification Bell, Refresh
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = uiState.title,
-                        style = adminTextStyle(
-                            fontSize = 28.sp,
-                            lineHeight = 34.sp,
-                            color = DarkMaroonText,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Serif
-                        )
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = uiState.academyAndDateText,
-                        style = adminTextStyle(
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
-                            color = MediumMaroonText,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(8.dp))
-
+                NrityaTempleCrestBadge(label = "NRITYAHUB ADMIN")
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     NotificationBellButton(onClick = onNotificationsClick)
-
-                    Spacer(modifier = Modifier.width(4.dp))
-
-                    IconButton(
+                    NrityaRefreshIconButton(
                         onClick = onRefreshClick,
-                        modifier = Modifier.size(34.dp)
+                        contentDescriptionText = "Refresh overview"
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(spacing.sm))
+
+            // Heritage Academy Overview Header Card
+            NrityaTintedCard(
+                useWarmAlternate = true,
+                contentPadding = PaddingValues(0.dp)
+            ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    NrityaTempleGopuramSilhouette(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .width(120.dp)
+                            .height(82.dp),
+                        tint = extended.goldAccent.copy(alpha = if (isLightTheme) 0.14f else 0.12f)
+                    )
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(spacing.cardPadding)
                     ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "ACADEMY GOVERNANCE · OVERVIEW",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = extended.onGoldContainer
+                                )
+                                Spacer(modifier = Modifier.height(spacing.xxs))
+                                Text(
+                                    text = uiState.title,
+                                    style = MaterialTheme.typography.displaySmall,
+                                    color = scheme.onSurface
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(spacing.sm))
+                            NrityaMudraBadge(
+                                kind = NrityaMudraKind.ALAPADMA,
+                                size = 50.dp
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(spacing.sm))
+
                         Text(
-                            text = "↻",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = DeepPlum
+                            text = uiState.academyAndDateText,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = extended.onGoldContainer
                         )
+
+                        Spacer(modifier = Modifier.height(spacing.sm))
+                        NrityaTalaRhythmLine()
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(spacing.md))
 
             if (uiState.isLoading) {
                 LinearProgressIndicator(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(3.dp),
-                    color = DeepPlum,
-                    trackColor = SoftLavenderBadge
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp)),
+                    color = scheme.primary,
+                    trackColor = scheme.primaryContainer
                 )
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(spacing.sm))
             }
 
             if (uiState.errorMessage != null) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFBEBEB)),
-                    border = BorderStroke(1.dp, Color(0xFFE57373))
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = uiState.errorMessage,
-                            style = adminTextStyle(
-                                fontSize = 12.sp,
-                                lineHeight = 16.sp,
-                                color = Color(0xFFB71C1C)
-                            ),
-                            modifier = Modifier.weight(1f)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Retry",
-                            style = adminTextStyle(
-                                fontSize = 12.sp,
-                                lineHeight = 16.sp,
-                                color = DeepPlum,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            modifier = Modifier.clickable { onRefreshClick() }
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(12.dp))
+                NrityaFeedbackBanner(
+                    message = uiState.errorMessage,
+                    tone = NrityaStatusTone.Error,
+                    actionLabel = "Retry",
+                    onActionClick = onRefreshClick
+                )
+                Spacer(modifier = Modifier.height(spacing.md))
             }
 
             // Summary Stats Grid (2x2 uniform cards)
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(spacing.sm)
             ) {
                 val enrollmentSubtitle = if (uiState.batchEnrollmentsCount != "--") {
                     "${uiState.batchEnrollmentsCount} batch enrollments"
@@ -284,7 +310,7 @@ fun AdministratorDashboardContent(
                 // Row 1
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
                     DashboardStatCard(
                         value = uiState.enrolledStudentsCount,
@@ -305,7 +331,7 @@ fun AdministratorDashboardContent(
                 // Row 2
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
                     DashboardStatCard(
                         value = uiState.activeStaffCount,
@@ -324,296 +350,193 @@ fun AdministratorDashboardContent(
                 }
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(spacing.lg))
 
             // Fee Collection Summary Card
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = SoftLavenderBadge),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
+            NrityaTintedCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = uiState.feeCollectionTitle,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.onPrimaryContainer,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(spacing.xs))
+                    NrityaStatusBadge(
+                        text = uiState.feePercentageText,
+                        tone = NrityaStatusTone.Plum,
+                        bordered = true
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(spacing.xs))
+
+                Text(
+                    text = uiState.totalCollectedAmount,
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onPrimaryContainer
+                )
+
+                Spacer(modifier = Modifier.height(spacing.xxs))
+
+                Text(
+                    text = uiState.totalBilledText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant
+                )
+
+                Spacer(modifier = Modifier.height(spacing.md))
+
+                LinearProgressIndicator(
+                    progress = { uiState.collectionProgress.coerceIn(0f, 1f) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(18.dp)
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp)),
+                    color = scheme.primary,
+                    trackColor = extended.warmSurface
+                )
+
+                Spacer(modifier = Modifier.height(spacing.sm))
+
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(spacing.xxs),
+                    itemVerticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = uiState.feeCollectionTitle,
-                            style = adminTextStyle(
-                                fontSize = 14.sp,
-                                lineHeight = 19.sp,
-                                color = DarkMaroonText,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            modifier = Modifier.weight(1f)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = uiState.feePercentageText,
-                            style = adminTextStyle(
-                                fontSize = 12.sp,
-                                lineHeight = 16.sp,
-                                color = DeepPlum,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            maxLines = 1,
-                            softWrap = false
-                        )
+                    Text(
+                        text = uiState.pendingAmountText,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.onPrimaryContainer
+                    )
+                    Text(
+                        text = uiState.overdueAmountText,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold,
+                        color = extended.error,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(spacing.md))
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 40.dp)
+                        .clip(NrityaShapeTokens.Pill)
+                        .clickable { onManageCollectionsClick() }
+                        .padding(end = spacing.sm)
+                ) {
+                    Text(
+                        text = "Manage collections",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = scheme.primary
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Canvas(modifier = Modifier.size(12.dp)) {
+                        val w = size.width
+                        val h = size.height
+                        val stroke = 1.6.dp.toPx()
+                        drawLine(color = scheme.primary, start = Offset(0f, h / 2), end = Offset(w, h / 2), strokeWidth = stroke, cap = StrokeCap.Round)
+                        drawLine(color = scheme.primary, start = Offset(w * 0.6f, h * 0.2f), end = Offset(w, h / 2), strokeWidth = stroke, cap = StrokeCap.Round)
+                        drawLine(color = scheme.primary, start = Offset(w * 0.6f, h * 0.8f), end = Offset(w, h / 2), strokeWidth = stroke, cap = StrokeCap.Round)
                     }
+                }
+            }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(spacing.xl))
 
-                    Text(
-                        text = uiState.totalCollectedAmount,
-                        style = adminTextStyle(
-                            fontSize = 28.sp,
-                            lineHeight = 34.sp,
-                            color = DarkMaroonText,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.SansSerif
-                        )
-                    )
+            // Quick Controls Section
+            NrityaSectionHeader(
+                title = uiState.attentionTitle,
+                useEditorialSerif = true,
+                trailingContent = { NrityaMiniTalaAccent() }
+            )
 
-                    Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(spacing.sm))
 
-                    Text(
-                        text = uiState.totalBilledText,
-                        style = adminTextStyle(
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp,
-                            color = MutedBodyText
-                        )
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // Progress Bar
-                    Box(
+            NrityaCard(contentPadding = PaddingValues(0.dp)) {
+                uiState.attentionItems.forEachIndexed { index, item ->
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(8.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color(0xFFE8DDE3))
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(uiState.collectionProgress)
-                                .height(8.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(DeepPlum)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
+                            .defaultMinSize(minHeight = 56.dp)
+                            .clickable { onAttentionItemClick(item.actionType) }
+                            .padding(horizontal = spacing.md, vertical = 14.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = uiState.pendingAmountText,
-                            style = adminTextStyle(
-                                fontSize = 12.sp,
-                                lineHeight = 16.sp,
-                                color = DarkMaroonText,
-                                fontWeight = FontWeight.SemiBold
-                            ),
-                            modifier = Modifier.weight(1f)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = uiState.overdueAmountText,
-                            style = adminTextStyle(
-                                fontSize = 12.sp,
-                                lineHeight = 16.sp,
-                                color = Color(0xFF944242),
-                                fontWeight = FontWeight.Bold
-                            ),
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.clickable { onManageCollectionsClick() }
-                    ) {
-                        Text(
-                            text = "Manage collections",
-                            style = adminTextStyle(
-                                fontSize = 13.sp,
-                                lineHeight = 18.sp,
-                                color = DeepPlum,
-                                fontWeight = FontWeight.Bold
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = item.title,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = scheme.onSurface
                             )
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Text(
+                                text = item.subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = scheme.onSurfaceVariant
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.width(spacing.sm))
+
                         Canvas(modifier = Modifier.size(12.dp)) {
                             val w = size.width
                             val h = size.height
-                            val stroke = 1.5.dp.toPx()
-                            drawLine(color = DeepPlum, start = Offset(0f, h / 2), end = Offset(w, h / 2), strokeWidth = stroke, cap = StrokeCap.Round)
-                            drawLine(color = DeepPlum, start = Offset(w * 0.6f, h * 0.2f), end = Offset(w, h / 2), strokeWidth = stroke, cap = StrokeCap.Round)
-                            drawLine(color = DeepPlum, start = Offset(w * 0.6f, h * 0.8f), end = Offset(w, h / 2), strokeWidth = stroke, cap = StrokeCap.Round)
+                            val stroke = 1.6.dp.toPx()
+                            drawLine(color = scheme.primary, start = Offset(0f, 0f), end = Offset(w, h / 2), strokeWidth = stroke, cap = StrokeCap.Round)
+                            drawLine(color = scheme.primary, start = Offset(w, h / 2), end = Offset(0f, h), strokeWidth = stroke, cap = StrokeCap.Round)
                         }
+                    }
+
+                    if (index < uiState.attentionItems.size - 1) {
+                        HorizontalDivider(
+                            color = extended.cardBorder,
+                            thickness = 1.dp,
+                            modifier = Modifier.padding(horizontal = spacing.md)
+                        )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // Quick Controls Section
-            Text(
-                text = uiState.attentionTitle,
-                style = adminTextStyle(
-                    fontSize = 20.sp,
-                    lineHeight = 26.sp,
-                    color = DarkMaroonText,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Serif
-                )
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = CardBackground),
-                border = BorderStroke(1.dp, CardBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    uiState.attentionItems.forEachIndexed { index, item ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onAttentionItemClick(item.actionType) }
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = item.title,
-                                    style = adminTextStyle(
-                                        fontSize = 14.sp,
-                                        lineHeight = 19.sp,
-                                        color = DarkMaroonText,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                )
-                                Spacer(modifier = Modifier.height(3.dp))
-                                Text(
-                                    text = item.subtitle,
-                                    style = adminTextStyle(
-                                        fontSize = 12.sp,
-                                        lineHeight = 16.sp,
-                                        color = MutedBodyText
-                                    )
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.width(12.dp))
-
-                            Canvas(modifier = Modifier.size(12.dp)) {
-                                val w = size.width
-                                val h = size.height
-                                val stroke = 1.5.dp.toPx()
-                                drawLine(color = DeepPlum, start = Offset(0f, 0f), end = Offset(w, h / 2), strokeWidth = stroke, cap = StrokeCap.Round)
-                                drawLine(color = DeepPlum, start = Offset(w, h / 2), end = Offset(0f, h), strokeWidth = stroke, cap = StrokeCap.Round)
-                            }
-                        }
-
-                        if (index < uiState.attentionItems.size - 1) {
-                            HorizontalDivider(
-                                color = CardBorder,
-                                thickness = 1.dp,
-                                modifier = Modifier.padding(horizontal = 16.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(spacing.md))
 
             // Manage batches & schedules button
-            OutlinedButton(
-                onClick = onManageSchedulesClick,
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = CardBackground,
-                    contentColor = DeepPlum
-                ),
-                border = BorderStroke(1.dp, CardBorder),
-                shape = RoundedCornerShape(20.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Manage batches & rosters",
-                        style = adminTextStyle(
-                            fontSize = 14.sp,
-                            lineHeight = 18.sp,
-                            color = DeepPlum,
-                            fontWeight = FontWeight.Bold
-                        )
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Canvas(modifier = Modifier.size(14.dp)) {
-                        val w = size.width
-                        val h = size.height
-                        drawPath(
-                            path = Path().apply {
-                                addRoundRect(
-                                    RoundRect(
-                                        rect = Rect(0f, h * 0.2f, w, h),
-                                        cornerRadius = CornerRadius(3f, 3f)
-                                    )
-                                )
-                            },
-                            color = DeepPlum,
-                            style = Stroke(width = 1.5.dp.toPx())
-                        )
-                        drawLine(color = DeepPlum, start = Offset(w * 0.3f, 0f), end = Offset(w * 0.3f, h * 0.3f), strokeWidth = 1.5.dp.toPx())
-                        drawLine(color = DeepPlum, start = Offset(w * 0.7f, 0f), end = Offset(w * 0.7f, h * 0.3f), strokeWidth = 1.5.dp.toPx())
-                    }
-                }
-            }
+            NrityaSecondaryButton(
+                text = "Manage batches & rosters",
+                onClick = onManageSchedulesClick
+            )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(spacing.md))
 
             // Latest Program Notice Box (clickable to manage/publish programs)
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = SoftLavenderBadge),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onAttentionItemClick("add_announcement") }
+            NrityaTintedCard(
+                onClick = { onAttentionItemClick("add_announcement") },
+                shape = NrityaShapeTokens.CardNested,
+                contentPadding = PaddingValues(spacing.md)
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(28.dp)
+                            .size(32.dp)
                             .clip(CircleShape)
-                            .background(CardBackground),
+                            .background(scheme.surface),
                         contentAlignment = Alignment.Center
                     ) {
                         Canvas(modifier = Modifier.size(14.dp)) {
@@ -629,27 +552,22 @@ fun AdministratorDashboardContent(
                                     lineTo(0f, h * 0.65f)
                                     close()
                                 },
-                                color = DeepPlum
+                                color = scheme.primary
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.width(10.dp))
+                    Spacer(modifier = Modifier.width(spacing.sm))
 
                     Text(
                         text = uiState.recitalNotice,
-                        style = adminTextStyle(
-                            fontSize = 12.sp,
-                            lineHeight = 17.sp,
-                            color = DeepPlum,
-                            fontWeight = FontWeight.Medium
-                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = scheme.onPrimaryContainer,
                         modifier = Modifier.weight(1f)
                     )
                 }
             }
-
-            Spacer(modifier = Modifier.height(20.dp))
         }
     }
 }
@@ -662,53 +580,37 @@ private fun DashboardStatCard(
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {}
 ) {
-    Card(
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = CardBackground),
-        border = BorderStroke(1.dp, CardBorder),
-        modifier = modifier
-            .defaultMinSize(minHeight = 104.dp)
-            .clickable { onClick() }
+    val scheme = MaterialTheme.colorScheme
+    val spacing = NrityaTheme.spacing
+
+    NrityaCard(
+        onClick = onClick,
+        shape = NrityaShapeTokens.CardNested,
+        contentPadding = PaddingValues(spacing.md),
+        modifier = modifier.defaultMinSize(minHeight = 104.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = value,
-                style = adminTextStyle(
-                    fontSize = 23.sp,
-                    lineHeight = 28.sp,
-                    color = DarkMaroonText,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.SansSerif
-                ),
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = label,
-                style = adminTextStyle(
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    color = DarkMaroonText,
-                    fontWeight = FontWeight.SemiBold
-                )
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = helper,
-                style = adminTextStyle(
-                    fontSize = 11.sp,
-                    lineHeight = 14.sp,
-                    color = MutedBodyText
-                )
-            )
-        }
+        Text(
+            text = value,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            color = scheme.onSurface,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = scheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = helper,
+            style = MaterialTheme.typography.labelSmall,
+            color = scheme.onSurfaceVariant
+        )
     }
 }
 
@@ -717,40 +619,61 @@ fun AdminTabIcon(tab: AdminTab, color: Color) {
     Canvas(modifier = Modifier.size(20.dp)) {
         val w = size.width
         val h = size.height
+        val stroke = 1.6.dp.toPx()
 
         when (tab) {
             AdminTab.OVERVIEW -> {
-                drawRect(color = color, topLeft = Offset(0f, 0f), size = Size(w * 0.42f, h * 0.42f), style = Stroke(width = 1.5.dp.toPx()))
-                drawRect(color = color, topLeft = Offset(w * 0.58f, 0f), size = Size(w * 0.42f, h * 0.42f), style = Stroke(width = 1.5.dp.toPx()))
-                drawRect(color = color, topLeft = Offset(0f, h * 0.58f), size = Size(w * 0.42f, h * 0.42f), style = Stroke(width = 1.5.dp.toPx()))
-                drawRect(color = color, topLeft = Offset(w * 0.58f, h * 0.58f), size = Size(w * 0.42f, h * 0.42f), style = Stroke(width = 1.5.dp.toPx()))
+                drawRect(color = color, topLeft = Offset(0f, 0f), size = Size(w * 0.42f, h * 0.42f), style = Stroke(width = stroke))
+                drawRect(color = color, topLeft = Offset(w * 0.58f, 0f), size = Size(w * 0.42f, h * 0.42f), style = Stroke(width = stroke))
+                drawRect(color = color, topLeft = Offset(0f, h * 0.58f), size = Size(w * 0.42f, h * 0.42f), style = Stroke(width = stroke))
+                drawRect(color = color, topLeft = Offset(w * 0.58f, h * 0.58f), size = Size(w * 0.42f, h * 0.42f), style = Stroke(width = stroke))
             }
             AdminTab.BATCHES -> {
-                drawCircle(color = color, radius = w * 0.2f, center = Offset(w * 0.35f, h * 0.3f), style = Stroke(width = 1.5.dp.toPx()))
-                drawCircle(color = color, radius = w * 0.2f, center = Offset(w * 0.7f, h * 0.3f), style = Stroke(width = 1.5.dp.toPx()))
+                drawCircle(color = color, radius = w * 0.2f, center = Offset(w * 0.34f, h * 0.34f), style = Stroke(width = stroke))
+                drawCircle(color = color, radius = w * 0.2f, center = Offset(w * 0.68f, h * 0.34f), style = Stroke(width = stroke))
+                drawArc(
+                    color = color,
+                    startAngle = 190f,
+                    sweepAngle = 160f,
+                    useCenter = false,
+                    topLeft = Offset(w * 0.12f, h * 0.58f),
+                    size = Size(w * 0.76f, h * 0.36f),
+                    style = Stroke(width = stroke, cap = StrokeCap.Round)
+                )
             }
             AdminTab.FEES -> {
                 drawPath(
                     path = Path().apply {
                         addRoundRect(
                             RoundRect(
-                                rect = Rect(0f, h * 0.15f, w, h * 0.85f),
+                                rect = Rect(w * 0.06f, h * 0.16f, w * 0.94f, h * 0.84f),
                                 cornerRadius = CornerRadius(4f, 4f)
                             )
                         )
                     },
                     color = color,
-                    style = Stroke(width = 1.5.dp.toPx())
+                    style = Stroke(width = stroke)
                 )
+                drawLine(color = color, start = Offset(w * 0.06f, h * 0.42f), end = Offset(w * 0.94f, h * 0.42f), strokeWidth = stroke)
             }
             AdminTab.PROFILE -> {
-                drawCircle(color = color, radius = w * 0.25f, center = Offset(w * 0.5f, h * 0.3f), style = Stroke(width = 1.5.dp.toPx()))
+                drawCircle(color = color, radius = w * 0.22f, center = Offset(w * 0.5f, h * 0.32f), style = Stroke(width = stroke))
+                drawArc(
+                    color = color,
+                    startAngle = 190f,
+                    sweepAngle = 160f,
+                    useCenter = false,
+                    topLeft = Offset(w * 0.16f, h * 0.58f),
+                    size = Size(w * 0.68f, h * 0.36f),
+                    style = Stroke(width = stroke, cap = StrokeCap.Round)
+                )
             }
         }
     }
 }
 
 @Preview(showBackground = true)
+@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun AdministratorDashboardScreenPreview() {
     NritahubTheme {

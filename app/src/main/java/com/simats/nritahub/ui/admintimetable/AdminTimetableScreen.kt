@@ -1,7 +1,7 @@
 package com.simats.nritahub.ui.admintimetable
 
+import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -9,23 +9,24 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,22 +36,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.simats.nritahub.ui.admin.AdminBackButton
-import com.simats.nritahub.ui.admin.adminTextStyle
-import com.simats.nritahub.ui.theme.CardBackground
-import com.simats.nritahub.ui.theme.CardBorder
-import com.simats.nritahub.ui.theme.CreamBackground
-import com.simats.nritahub.ui.theme.DarkMaroonText
-import com.simats.nritahub.ui.theme.DeepPlum
-import com.simats.nritahub.ui.theme.MutedBodyText
+import com.simats.nritahub.ui.components.NrityaCard
+import com.simats.nritahub.ui.components.NrityaEmptyState
+import com.simats.nritahub.ui.components.NrityaFeedbackBanner
+import com.simats.nritahub.ui.components.NrityaLoadingIndicator
+import com.simats.nritahub.ui.components.NrityaMiniTalaAccent
+import com.simats.nritahub.ui.components.NrityaRefreshIconButton
+import com.simats.nritahub.ui.components.NrityaScheduleCalendarBadge
+import com.simats.nritahub.ui.components.NrityaSectionHeader
+import com.simats.nritahub.ui.components.NrityaStatusBadge
+import com.simats.nritahub.ui.components.NrityaStatusTone
+import com.simats.nritahub.ui.components.NrityaTalaRhythmLine
+import com.simats.nritahub.ui.components.NrityaTintedCard
+import com.simats.nritahub.ui.components.NrityaTopBar
+import com.simats.nritahub.ui.theme.NrityaShapeTokens
+import com.simats.nritahub.ui.theme.NrityaTheme
 import com.simats.nritahub.ui.theme.NritahubTheme
-import com.simats.nritahub.ui.theme.SoftLavenderBadge
 
 @Composable
 fun AdminTimetableScreen(
@@ -88,6 +93,11 @@ fun AdminTimetableContent(
     onDayFilterSelect: (String) -> Unit = {},
     onToggleActiveOnly: () -> Unit = {}
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val extended = NrityaTheme.colors
+    val spacing = NrityaTheme.spacing
+    val layoutDirection = LocalLayoutDirection.current
+
     val statusFilteredBatches = if (uiState.showActiveOnly) {
         uiState.batches.filter { it.status.equals("Active", ignoreCase = true) }
     } else {
@@ -97,153 +107,196 @@ fun AdminTimetableContent(
     val dayOrder = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
     Scaffold(
-        containerColor = CreamBackground
+        containerColor = scheme.background
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(
+                    start = innerPadding.calculateStartPadding(layoutDirection),
+                    top = innerPadding.calculateTopPadding(),
+                    end = innerPadding.calculateEndPadding(layoutDirection)
+                )
+                .consumeWindowInsets(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp)
+                .padding(
+                    start = spacing.screenHorizontal,
+                    end = spacing.screenHorizontal,
+                    top = spacing.screenVertical,
+                    bottom = innerPadding.calculateBottomPadding() + spacing.xxxl
+                )
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                AdminBackButton(onClick = onBackClick)
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
+            // Heritage Top Bar
+            NrityaTopBar(
+                onBackClick = onBackClick,
+                trailingContent = {
+                    Surface(
+                        shape = NrityaShapeTokens.Pill,
+                        color = if (uiState.showActiveOnly) scheme.primary else scheme.primaryContainer,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (uiState.showActiveOnly) DeepPlum else SoftLavenderBadge)
+                            .defaultMinSize(minHeight = 38.dp)
+                            .clip(NrityaShapeTokens.Pill)
                             .clickable { onToggleActiveOnly() }
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
                     ) {
+                        Box(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (uiState.showActiveOnly) "Active Only" else "All Statuses",
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                                softWrap = false,
+                                fontWeight = FontWeight.Bold,
+                                color = if (uiState.showActiveOnly) scheme.onPrimary else scheme.onPrimaryContainer
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(spacing.xxs))
+                    NrityaRefreshIconButton(
+                        onClick = onRefreshClick,
+                        contentDescriptionText = "Refresh academy timetable"
+                    )
+                }
+            )
+
+            Spacer(modifier = Modifier.height(spacing.sm))
+
+            // Heritage Title Card
+            NrityaTintedCard(
+                useWarmAlternate = true,
+                contentPadding = PaddingValues(spacing.cardPadding)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (uiState.showActiveOnly) "Active Only" else "All Statuses",
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            softWrap = false,
-                            fontWeight = FontWeight.Bold,
-                            color = if (uiState.showActiveOnly) Color.White else DeepPlum
+                            text = "ACADEMY SCHEDULE & TIMETABLE",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = extended.onGoldContainer
+                        )
+                        Spacer(modifier = Modifier.height(spacing.xxs))
+                        Text(
+                            text = uiState.title,
+                            style = MaterialTheme.typography.displaySmall,
+                            color = scheme.onSurface
                         )
                     }
-                    Spacer(modifier = Modifier.width(6.dp))
-                    IconButton(onClick = onRefreshClick, modifier = Modifier.size(34.dp)) {
-                        Text(text = "↻", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = DeepPlum)
-                    }
+                    Spacer(modifier = Modifier.width(spacing.sm))
+                    NrityaScheduleCalendarBadge(size = 50.dp)
                 }
+
+                Spacer(modifier = Modifier.height(spacing.md))
+                NrityaTalaRhythmLine()
+                Spacer(modifier = Modifier.height(spacing.sm))
+
+                Text(
+                    text = uiState.subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant
+                )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Text(
-                text = uiState.title,
-                style = adminTextStyle(
-                    fontSize = 26.sp,
-                    lineHeight = 32.sp,
-                    color = DarkMaroonText,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Serif
-                )
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = uiState.subtitle,
-                style = adminTextStyle(fontSize = 13.sp, lineHeight = 18.sp, color = MutedBodyText)
-            )
-
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(spacing.md))
 
             // View Mode Toggle: By Batch / By Day
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs)
             ) {
                 TimetableViewMode.entries.forEach { mode ->
                     val selected = uiState.viewMode == mode
-                    Box(
+                    Surface(
+                        shape = NrityaShapeTokens.CardNested,
+                        color = if (selected) scheme.primary else scheme.surface,
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (selected) scheme.primary else extended.cardBorder
+                        ),
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(if (selected) DeepPlum else SoftLavenderBadge)
+                            .defaultMinSize(minHeight = 44.dp)
+                            .clip(NrityaShapeTokens.CardNested)
                             .clickable { onViewModeSelect(mode) }
-                            .padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = if (mode == TimetableViewMode.BY_BATCH) "All Batches (${statusFilteredBatches.size})" else "Weekly Day View",
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            softWrap = false,
-                            fontWeight = FontWeight.Bold,
-                            color = if (selected) Color.White else DarkMaroonText
-                        )
+                        Box(
+                            modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (mode == TimetableViewMode.BY_BATCH) {
+                                    "All Batches (${statusFilteredBatches.size})"
+                                } else {
+                                    "Weekly Day View"
+                                },
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                softWrap = false,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selected) scheme.onPrimary else scheme.onSurface
+                            )
+                        }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(spacing.sm))
 
             // Day Filter Row
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs)
             ) {
                 uiState.dayFilters.forEach { day ->
                     val selected = uiState.selectedDayFilter == day
-                    Box(
+                    Surface(
+                        shape = NrityaShapeTokens.Pill,
+                        color = if (selected) scheme.primary else scheme.surface,
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (selected) scheme.primary else extended.cardBorder
+                        ),
                         modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (selected) DeepPlum else CardBackground)
+                            .defaultMinSize(minHeight = 38.dp)
+                            .clip(NrityaShapeTokens.Pill)
                             .clickable { onDayFilterSelect(day) }
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
-                        Text(
-                            text = day,
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            softWrap = false,
-                            fontWeight = FontWeight.Bold,
-                            color = if (selected) Color.White else DarkMaroonText
-                        )
+                        Box(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = day,
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                                softWrap = false,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selected) scheme.onPrimary else scheme.onSurface
+                            )
+                        }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(spacing.md))
 
             if (uiState.errorMessage != null) {
-                Card(
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE)),
-                    border = BorderStroke(1.dp, Color(0xFFFFCDD2)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 12.dp)
-                ) {
-                    Text(
-                        text = uiState.errorMessage,
-                        fontSize = 12.sp,
-                        color = Color(0xFFC62828),
-                        modifier = Modifier.padding(12.dp)
-                    )
-                }
+                NrityaFeedbackBanner(
+                    message = uiState.errorMessage,
+                    tone = NrityaStatusTone.Error,
+                    actionLabel = "Retry",
+                    onActionClick = onRefreshClick
+                )
+                Spacer(modifier = Modifier.height(spacing.md))
             }
 
             if (uiState.isLoading) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 32.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator(color = DeepPlum, strokeWidth = 2.dp)
-                }
+                NrityaLoadingIndicator(message = "Loading academy timetable...")
             } else {
                 val filteredByDay = if (uiState.selectedDayFilter == "All") {
                     statusFilteredBatches
@@ -254,20 +307,13 @@ fun AdminTimetableContent(
                 }
 
                 if (filteredByDay.isEmpty()) {
-                    Card(
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = CardBackground),
-                        border = BorderStroke(1.dp, CardBorder),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "No batches scheduled for ${uiState.selectedDayFilter}.",
-                            style = adminTextStyle(fontSize = 13.sp, lineHeight = 18.sp, color = MutedBodyText),
-                            modifier = Modifier.padding(18.dp)
-                        )
-                    }
+                    NrityaEmptyState(
+                        eyebrow = "TIMETABLE",
+                        title = "No scheduled batches",
+                        description = "No batches scheduled for ${uiState.selectedDayFilter}."
+                    )
                 } else if (uiState.viewMode == TimetableViewMode.BY_BATCH) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                         filteredByDay.forEach { batch ->
                             AdminTimetableBatchCard(batch = batch)
                         }
@@ -279,21 +325,16 @@ fun AdminTimetableContent(
                         listOf(uiState.selectedDayFilter)
                     }
 
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
                         activeDaysToShow.forEach { day ->
                             val dayBatches = filteredByDay.filter { b ->
                                 b.daysList.any { it.equals(day, ignoreCase = true) }
                             }
                             if (dayBatches.isNotEmpty()) {
-                                Text(
-                                    text = day,
-                                    style = adminTextStyle(
-                                        fontSize = 17.sp,
-                                        lineHeight = 22.sp,
-                                        color = DeepPlum,
-                                        fontWeight = FontWeight.Bold,
-                                        fontFamily = FontFamily.Serif
-                                    )
+                                NrityaSectionHeader(
+                                    title = day,
+                                    useEditorialSerif = true,
+                                    trailingContent = { NrityaMiniTalaAccent() }
                                 )
                                 dayBatches.forEach { batch ->
                                     AdminTimetableBatchCard(batch = batch)
@@ -305,13 +346,9 @@ fun AdminTimetableContent(
                         if (unscheduled.isNotEmpty() && uiState.selectedDayFilter == "All") {
                             Text(
                                 text = "Unscheduled Batches",
-                                style = adminTextStyle(
-                                    fontSize = 17.sp,
-                                    lineHeight = 22.sp,
-                                    color = Color(0xFFC62828),
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.Serif
-                                )
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = extended.error
                             )
                             unscheduled.forEach { batch ->
                                 AdminTimetableBatchCard(batch = batch)
@@ -320,8 +357,6 @@ fun AdminTimetableContent(
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.height(20.dp))
         }
     }
 }
@@ -329,107 +364,76 @@ fun AdminTimetableContent(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AdminTimetableBatchCard(batch: AdminTimetableBatchItem) {
+    val scheme = MaterialTheme.colorScheme
+    val extended = NrityaTheme.colors
+    val spacing = NrityaTheme.spacing
     val isActive = batch.status.equals("Active", ignoreCase = true)
 
-    Card(
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = CardBackground),
-        border = BorderStroke(1.dp, CardBorder),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
+    NrityaCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = batch.batchName,
-                        style = adminTextStyle(
-                            fontSize = 17.sp,
-                            lineHeight = 22.sp,
-                            color = DarkMaroonText,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Serif
-                        )
-                    )
-                    Spacer(modifier = Modifier.height(3.dp))
-                    Text(
-                        text = "${batch.danceStyle} · ${batch.level} Level",
-                        style = adminTextStyle(fontSize = 12.sp, lineHeight = 16.sp, color = DeepPlum, fontWeight = FontWeight.SemiBold)
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Box(
-                    modifier = Modifier
-                        .background(
-                            color = if (isActive) Color(0xFFE8F5E9) else Color(0xFFFFEBEE),
-                            shape = RoundedCornerShape(10.dp)
-                        )
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = batch.status,
-                        fontSize = 11.sp,
-                        maxLines = 1,
-                        softWrap = false,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isActive) Color(0xFF2E7D32) else Color(0xFFC62828)
-                    )
-                }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = batch.batchName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "${batch.danceStyle} · ${batch.level} Level",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.primary
+                )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-            HorizontalDivider(color = CardBorder, thickness = 1.dp)
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.width(spacing.xs))
 
-            TimetableDetailRow("Instructor", batch.instructorName)
-            TimetableDetailRow("Class Days", batch.daysText)
+            NrityaStatusBadge(
+                text = batch.status,
+                tone = if (isActive) NrityaStatusTone.Success else NrityaStatusTone.Error,
+                bordered = true
+            )
+        }
 
-            if (batch.hasSchedule) {
-                TimetableDetailRow("Timings", "${batch.startTimeText} – ${batch.endTimeText}")
-                TimetableDetailRow("Duration", batch.durationText)
-            } else {
-                TimetableDetailRow("Timings", "Schedule not assigned")
-                TimetableDetailRow("Duration", "Not available")
-            }
+        Spacer(modifier = Modifier.height(spacing.sm))
+        HorizontalDivider(color = extended.cardBorder, thickness = 1.dp)
+        Spacer(modifier = Modifier.height(spacing.sm))
 
-            TimetableDetailRow("Venue", batch.venue)
+        TimetableDetailRow("Instructor", batch.instructorName)
+        TimetableDetailRow("Class Days", batch.daysText)
 
-            Spacer(modifier = Modifier.height(8.dp))
+        if (batch.hasSchedule) {
+            TimetableDetailRow("Timings", "${batch.startTimeText} – ${batch.endTimeText}")
+            TimetableDetailRow("Duration", batch.durationText)
+        } else {
+            TimetableDetailRow("Timings", "Schedule not assigned")
+            TimetableDetailRow("Duration", "Not available")
+        }
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .background(SoftLavenderBadge, shape = RoundedCornerShape(10.dp))
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = "${batch.enrolledCount}/${batch.capacity} enrolled",
-                        fontSize = 11.sp,
-                        maxLines = 1,
-                        softWrap = false,
-                        fontWeight = FontWeight.Bold,
-                        color = DeepPlum
-                    )
-                }
-            }
+        TimetableDetailRow("Venue", batch.venue)
+
+        Spacer(modifier = Modifier.height(spacing.xs))
+
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+            verticalArrangement = Arrangement.spacedBy(spacing.xxs)
+        ) {
+            NrityaStatusBadge(
+                text = "${batch.enrolledCount}/${batch.capacity} enrolled",
+                tone = NrityaStatusTone.Plum
+            )
         }
     }
 }
 
 @Composable
 private fun TimetableDetailRow(label: String, value: String) {
+    val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -439,18 +443,23 @@ private fun TimetableDetailRow(label: String, value: String) {
     ) {
         Text(
             text = label,
-            style = adminTextStyle(fontSize = 12.sp, lineHeight = 16.sp, color = MutedBodyText, fontWeight = FontWeight.Medium),
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Medium,
+            color = scheme.onSurfaceVariant,
             modifier = Modifier.width(86.dp)
         )
         Text(
             text = value,
-            style = adminTextStyle(fontSize = 12.sp, lineHeight = 16.sp, color = DarkMaroonText, fontWeight = FontWeight.SemiBold),
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.SemiBold,
+            color = scheme.onSurface,
             modifier = Modifier.weight(1f)
         )
     }
 }
 
 @Preview(showBackground = true)
+@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun AdminTimetableScreenPreview() {
     NritahubTheme {

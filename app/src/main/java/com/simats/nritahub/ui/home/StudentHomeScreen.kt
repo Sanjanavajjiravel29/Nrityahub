@@ -64,14 +64,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.simats.nritahub.ui.components.NrityaCard
+import com.simats.nritahub.ui.components.NrityaCarvedPillarRule
+import com.simats.nritahub.ui.components.NrityaDancerSilhouette
 import com.simats.nritahub.ui.components.NrityaKolamDivider
 import com.simats.nritahub.ui.components.NrityaLoadingIndicator
+import com.simats.nritahub.ui.components.NrityaMiniTalaAccent
+import com.simats.nritahub.ui.components.NrityaMudraBadge
 import com.simats.nritahub.ui.components.NrityaPrimaryButton
+import com.simats.nritahub.ui.components.NrityaSalangaiBadge
 import com.simats.nritahub.ui.components.NrityaSecondaryButton
 import com.simats.nritahub.ui.components.NrityaSectionHeader
 import com.simats.nritahub.ui.components.NrityaStatusBadge
 import com.simats.nritahub.ui.components.NrityaStatusTone
+import com.simats.nritahub.ui.components.NrityaTalaRhythmLine
 import com.simats.nritahub.ui.components.NrityaTempleCrestBadge
+import com.simats.nritahub.ui.components.NrityaTempleGopuramSilhouette
 import com.simats.nritahub.ui.components.NrityaTintedCard
 import com.simats.nritahub.ui.notifications.NotificationBellButton
 import com.simats.nritahub.ui.theme.NritahubTheme
@@ -201,7 +208,6 @@ fun StudentHomeContent(
 ) {
     val spacing = NrityaTheme.spacing
     val scheme = MaterialTheme.colorScheme
-    val extended = NrityaTheme.colors
     val layoutDirection = LocalLayoutDirection.current
     val isLightTheme = scheme.background.luminance() > 0.5f
 
@@ -231,7 +237,7 @@ fun StudentHomeContent(
                     bottom = innerPadding.calculateBottomPadding() + spacing.xxxl
                 )
         ) {
-            // Top Utility Row: Temple Emblem, Notification Bell, Logout
+            // Top Utility Row: Temple Crest Branding, Notification Bell, Logout
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -260,21 +266,14 @@ fun StudentHomeContent(
                 }
             }
 
-            Spacer(modifier = Modifier.height(spacing.xs))
+            Spacer(modifier = Modifier.height(spacing.sm))
 
-            // Generic Greeting ("Namaskaram")
-            Text(
-                text = uiState.title,
-                style = MaterialTheme.typography.displayMedium,
-                color = scheme.onBackground
-            )
-
-            Spacer(modifier = Modifier.height(spacing.md))
-
-            // Student Initials & Enrolled Batch Tagline Row
-            StudentBatchIdentityRow(
-                initials = uiState.studentInitials,
-                tagline = uiState.studentTagline
+            // Selective Temple Heritage Welcome Area (Bronze Nataraja Emblem + Gopuram Silhouette + Generic Greeting)
+            StudentHeritageWelcomeBanner(
+                greetingTitle = uiState.title,
+                studentInitials = uiState.studentInitials,
+                studentTagline = uiState.studentTagline,
+                isLightTheme = isLightTheme
             )
 
             if (uiState.isSadhanaLoading && uiState.scheduleCards.isEmpty()) {
@@ -287,7 +286,7 @@ fun StudentHomeContent(
 
             Spacer(modifier = Modifier.height(spacing.sectionGap))
 
-            // Primary Class Schedule Card
+            // Primary Class Schedule Card with Carved-Pillar Rule & Ardhamandi Dancer Silhouette
             StudentScheduleHeroCard(
                 badge = uiState.nextClassBadge,
                 scheduleCards = uiState.scheduleCards,
@@ -317,15 +316,17 @@ fun StudentHomeContent(
 
             Spacer(modifier = Modifier.height(spacing.lg))
 
-            NrityaKolamDivider()
+            // Nattuvangam & Tala Inspired Rhythmic Divider
+            NrityaTalaRhythmLine()
 
             Spacer(modifier = Modifier.height(spacing.lg))
 
-            // Daily Sadhana Section
+            // Daily Sadhana Section with subtle Salangai-on-relevé motif
             NrityaSectionHeader(
                 eyebrow = "Daily Practice",
                 title = "Your daily sadhana",
-                useEditorialSerif = true
+                useEditorialSerif = true,
+                trailingContent = { NrityaSalangaiBadge(size = 52.dp) }
             )
 
             Spacer(modifier = Modifier.height(spacing.md))
@@ -400,15 +401,27 @@ fun StudentHomeContent(
                 }
             }
 
-            Spacer(modifier = Modifier.height(spacing.sectionGap))
+            Spacer(modifier = Modifier.height(spacing.lg))
 
-            // Upcoming Events Card (accented with restrained Temple Gold)
+            // Kolam Divider framing Cultural Stage Announcements
+            NrityaKolamDivider()
+
+            Spacer(modifier = Modifier.height(spacing.lg))
+
+            // Upcoming Events Card (Temple Gold Badge + Mudra Motif)
             NrityaCard {
-                StudentGoldPillBadge(
-                    text = uiState.upcomingEventsHeading,
-                    onTintedSurface = false,
-                    isLightTheme = isLightTheme
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    StudentGoldPillBadge(
+                        text = uiState.upcomingEventsHeading,
+                        onTintedSurface = false,
+                        isLightTheme = isLightTheme
+                    )
+                    NrityaMudraBadge()
+                }
                 Spacer(modifier = Modifier.height(spacing.sm))
                 Text(
                     text = uiState.upcomingEventsDescription,
@@ -443,6 +456,91 @@ fun StudentHomeContent(
             )
 
             Spacer(modifier = Modifier.height(spacing.sm))
+        }
+    }
+}
+
+@Composable
+private fun StudentHeritageWelcomeBanner(
+    greetingTitle: String,
+    studentInitials: String,
+    studentTagline: String,
+    isLightTheme: Boolean
+) {
+    val scheme = MaterialTheme.colorScheme
+    val spacing = NrityaTheme.spacing
+    val extended = NrityaTheme.colors
+    val displayTagline = remember(studentTagline) { formatStudentIdentityTagline(studentTagline) }
+
+    NrityaCard(
+        containerColor = extended.warmSurface,
+        borderColor = extended.goldAccent.copy(alpha = if (isLightTheme) 0.45f else 0.35f),
+        contentPadding = PaddingValues(0.dp)
+    ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            // Visible temple gopuram silhouette positioned delicately behind trailing edge
+            NrityaTempleGopuramSilhouette(
+                tint = extended.goldAccent.copy(alpha = if (isLightTheme) 0.21f else 0.24f),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = spacing.md, top = spacing.xs)
+                    .size(width = 86.dp, height = 92.dp)
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(spacing.lg)
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "CLASSICAL ACADEMY",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = extended.onGoldContainer
+                    )
+                    Spacer(modifier = Modifier.height(spacing.xs))
+                    Text(
+                        text = greetingTitle,
+                        style = MaterialTheme.typography.displayMedium,
+                        color = scheme.onSurface
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(spacing.md))
+                HorizontalDivider(
+                    color = extended.cardBorder,
+                    thickness = spacing.borderThin
+                )
+                Spacer(modifier = Modifier.height(spacing.md))
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(scheme.primaryContainer)
+                            .border(spacing.borderThin, extended.goldAccent.copy(alpha = 0.65f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = studentInitials,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = scheme.onPrimaryContainer
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(spacing.sm))
+                    Text(
+                        text = displayTagline,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = scheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
         }
     }
 }
@@ -515,45 +613,6 @@ private fun StudentHomeBottomBar(
     }
 }
 
-@Composable
-private fun StudentBatchIdentityRow(
-    initials: String,
-    tagline: String
-) {
-    val scheme = MaterialTheme.colorScheme
-    val spacing = NrityaTheme.spacing
-    val extended = NrityaTheme.colors
-    val displayTagline = remember(tagline) { formatStudentIdentityTagline(tagline) }
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .clip(CircleShape)
-                .background(scheme.primaryContainer)
-                .border(spacing.borderThin, extended.goldAccent.copy(alpha = 0.65f), CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = initials,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = scheme.onPrimaryContainer
-            )
-        }
-        Spacer(modifier = Modifier.width(spacing.sm))
-        Text(
-            text = displayTagline,
-            style = MaterialTheme.typography.titleSmall,
-            color = scheme.onBackground,
-            modifier = Modifier.weight(1f)
-        )
-    }
-}
-
 /**
  * Removes duplicated dance-style prefixes when a batch name already embeds the style
  * (e.g. "Bharatanatyam · Bharatanatyam - Foundation F1" -> "Bharatanatyam · Foundation F1").
@@ -580,6 +639,21 @@ private fun formatStudentIdentityTagline(rawTagline: String): String {
         style
     } else {
         "$style \u00B7 $cleanedBatches"
+    }
+}
+
+/**
+ * Prevents short trailing batch codes (e.g. "F1", "B2") from wrapping onto an orphan line.
+ */
+private fun formatBalancedBatchTitle(batchName: String): String {
+    val trimmed = batchName.trim()
+    val lastSpace = trimmed.lastIndexOf(' ')
+    if (lastSpace <= 0 || lastSpace >= trimmed.length - 1) return trimmed
+    val tail = trimmed.substring(lastSpace + 1)
+    return if (tail.length <= 4) {
+        trimmed.substring(0, lastSpace) + "\u00A0" + tail
+    } else {
+        trimmed
     }
 }
 
@@ -625,24 +699,38 @@ private fun StudentScheduleHeroCard(
     val extended = NrityaTheme.colors
     val isLightTheme = scheme.background.luminance() > 0.5f
 
-    NrityaTintedCard {
+    NrityaCard(
+        containerColor = scheme.surfaceVariant,
+        borderColor = extended.goldAccent.copy(alpha = if (isLightTheme) 0.45f else 0.3f)
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            StudentGoldPillBadge(
-                text = badge,
-                onTintedSurface = true,
-                isLightTheme = isLightTheme
-            )
-            if (scheduleCards.size > 1) {
-                Text(
-                    text = "${scheduleCards.size} Batches",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = scheme.onPrimaryContainer
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+            ) {
+                StudentGoldPillBadge(
+                    text = badge,
+                    onTintedSurface = true,
+                    isLightTheme = isLightTheme
                 )
+                if (scheduleCards.size > 1) {
+                    Text(
+                        text = "${scheduleCards.size} Batches",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = scheme.onPrimaryContainer
+                    )
+                }
             }
+
+            // Lightweight Ardhamandi Bharatanatyam silhouette accent
+            NrityaDancerSilhouette(
+                color = scheme.onPrimaryContainer.copy(alpha = 0.72f),
+                modifier = Modifier.size(38.dp)
+            )
         }
 
         Spacer(modifier = Modifier.height(spacing.md))
@@ -663,43 +751,56 @@ private fun StudentScheduleHeroCard(
             }
         } else {
             scheduleCards.forEachIndexed { index, schedule ->
-                Text(
-                    text = schedule.batchName,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = scheme.onPrimaryContainer
-                )
-
-                if (schedule.classDaysText.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(spacing.xs))
-                    Text(
-                        text = schedule.classDaysText,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = scheme.onPrimaryContainer,
-                        modifier = Modifier.fillMaxWidth()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    NrityaCarvedPillarRule(
+                        modifier = Modifier.padding(top = spacing.xxs)
                     )
-                }
-
-                if (schedule.timingText.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(spacing.xxs))
-                    Text(
-                        text = schedule.timingText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = scheme.onPrimaryContainer,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                val metaParts = listOf(schedule.studioText, schedule.instructorText)
-                    .filter { it.isNotBlank() }
-                if (metaParts.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(spacing.xs))
-                    metaParts.forEach { detail ->
+                    Spacer(modifier = Modifier.width(spacing.sm))
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = detail,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = scheme.secondary
+                            text = formatBalancedBatchTitle(schedule.batchName),
+                            style = MaterialTheme.typography.titleLarge,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            color = scheme.onPrimaryContainer
                         )
+
+                        if (schedule.classDaysText.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(spacing.xs))
+                            Text(
+                                text = schedule.classDaysText,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = scheme.onPrimaryContainer,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+
+                        if (schedule.timingText.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(spacing.xxs))
+                            Text(
+                                text = schedule.timingText,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                                color = scheme.onPrimaryContainer,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+
+                        val metaParts = listOf(schedule.studioText, schedule.instructorText)
+                            .filter { it.isNotBlank() }
+                        if (metaParts.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(spacing.xs))
+                            metaParts.forEach { detail ->
+                                Text(
+                                    text = detail,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = scheme.secondary
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -731,6 +832,7 @@ private fun StudentQuickActionCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     val spacing = NrityaTheme.spacing
+    val extended = NrityaTheme.colors
 
     NrityaCard(
         onClick = onClick,
@@ -751,7 +853,8 @@ private fun StudentQuickActionCard(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .background(scheme.primaryContainer),
+                        .background(scheme.primaryContainer)
+                        .border(spacing.borderThin, extended.goldAccent.copy(alpha = 0.45f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     leadingIcon()
@@ -861,6 +964,8 @@ private fun StudentStatTile(
         shape = MaterialTheme.shapes.medium,
         contentPadding = PaddingValues(spacing.cardPaddingCompact)
     ) {
+        NrityaMiniTalaAccent()
+        Spacer(modifier = Modifier.height(spacing.sm))
         Text(
             text = metric,
             style = MaterialTheme.typography.headlineLarge,

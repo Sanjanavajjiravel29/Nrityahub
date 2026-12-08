@@ -1,6 +1,6 @@
 package com.simats.nritahub.ui.roster
 
-import androidx.compose.foundation.BorderStroke
+import android.content.res.Configuration
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -9,8 +9,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,15 +24,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,23 +38,28 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.simats.nritahub.ui.components.NrityaCard
+import com.simats.nritahub.ui.components.NrityaEmptyState
+import com.simats.nritahub.ui.components.NrityaFeedbackBanner
+import com.simats.nritahub.ui.components.NrityaLoadingIndicator
+import com.simats.nritahub.ui.components.NrityaRefreshIconButton
+import com.simats.nritahub.ui.components.NrityaScheduleCalendarBadge
+import com.simats.nritahub.ui.components.NrityaSecondaryButton
+import com.simats.nritahub.ui.components.NrityaSectionHeader
+import com.simats.nritahub.ui.components.NrityaStatusBadge
+import com.simats.nritahub.ui.components.NrityaStatusTone
+import com.simats.nritahub.ui.components.NrityaTalaRhythmLine
+import com.simats.nritahub.ui.components.NrityaTintedCard
+import com.simats.nritahub.ui.components.NrityaTopBar
 import com.simats.nritahub.ui.instructor.InstructorBottomNavigationBar
 import com.simats.nritahub.ui.instructor.InstructorTab
-import com.simats.nritahub.ui.theme.CardBackground
-import com.simats.nritahub.ui.theme.CardBorder
-import com.simats.nritahub.ui.theme.CreamBackground
-import com.simats.nritahub.ui.theme.DarkMaroonText
-import com.simats.nritahub.ui.theme.DeepPlum
-import com.simats.nritahub.ui.theme.MutedBodyText
+import com.simats.nritahub.ui.theme.NrityaTheme
 import com.simats.nritahub.ui.theme.NritahubTheme
-import com.simats.nritahub.ui.theme.SoftLavenderBadge
 
 @Composable
 fun BatchStudentRosterScreen(
@@ -123,8 +127,13 @@ fun BatchStudentRosterContent(
     onTabSelect: (InstructorTab) -> Unit = {},
     onBackClick: () -> Unit = {}
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val extended = NrityaTheme.colors
+    val spacing = NrityaTheme.spacing
+    val layoutDirection = LocalLayoutDirection.current
+
     Scaffold(
-        containerColor = CreamBackground,
+        containerColor = scheme.background,
         bottomBar = {
             InstructorBottomNavigationBar(
                 selectedTab = uiState.selectedTab,
@@ -135,395 +144,299 @@ fun BatchStudentRosterContent(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(
+                    start = innerPadding.calculateStartPadding(layoutDirection),
+                    top = innerPadding.calculateTopPadding(),
+                    end = innerPadding.calculateEndPadding(layoutDirection)
+                )
+                .consumeWindowInsets(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp)
+                .padding(
+                    start = spacing.screenHorizontal,
+                    end = spacing.screenHorizontal,
+                    top = spacing.screenVertical,
+                    bottom = innerPadding.calculateBottomPadding() + spacing.xxxl
+                )
         ) {
-            // Header Bar
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Start
-            ) {
-                IconButton(
-                    onClick = onBackClick,
-                    modifier = Modifier.size(32.dp)
-                ) {
-                    Canvas(modifier = Modifier.size(16.dp)) {
-                        val w = size.width
-                        val h = size.height
-                        val stroke = 2.dp.toPx()
-                        drawLine(
-                            color = DeepPlum,
-                            start = Offset(w, h / 2),
-                            end = Offset(0f, h / 2),
-                            strokeWidth = stroke,
-                            cap = StrokeCap.Round
-                        )
-                        drawLine(
-                            color = DeepPlum,
-                            start = Offset(w * 0.4f, h * 0.2f),
-                            end = Offset(0f, h / 2),
-                            strokeWidth = stroke,
-                            cap = StrokeCap.Round
-                        )
-                        drawLine(
-                            color = DeepPlum,
-                            start = Offset(w * 0.4f, h * 0.8f),
-                            end = Offset(0f, h / 2),
-                            strokeWidth = stroke,
-                            cap = StrokeCap.Round
-                        )
-                    }
+            // Heritage Top Bar
+            NrityaTopBar(
+                onBackClick = onBackClick,
+                trailingContent = {
+                    NrityaRefreshIconButton(
+                        onClick = onRetryClick,
+                        contentDescriptionText = "Refresh batches and roster"
+                    )
                 }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Main Title
-            Text(
-                text = uiState.title,
-                fontFamily = FontFamily.Serif,
-                fontSize = 32.sp,
-                color = DarkMaroonText
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(spacing.sm))
+
+            // Heritage Header Card
+            NrityaTintedCard(
+                useWarmAlternate = true,
+                contentPadding = PaddingValues(spacing.cardPadding)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "GURU BATCHES & ROSTER",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = extended.onGoldContainer
+                        )
+                        Spacer(modifier = Modifier.height(spacing.xxs))
+                        Text(
+                            text = uiState.title,
+                            style = MaterialTheme.typography.displaySmall,
+                            color = scheme.onSurface
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(spacing.sm))
+                    NrityaScheduleCalendarBadge(size = 48.dp)
+                }
+
+                Spacer(modifier = Modifier.height(spacing.md))
+                NrityaTalaRhythmLine()
+            }
+
+            Spacer(modifier = Modifier.height(spacing.md))
 
             if (uiState.isLoading) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 20.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator(color = DeepPlum, strokeWidth = 2.dp)
-                }
+                NrityaLoadingIndicator(
+                    message = "Loading teaching batches...",
+                    inline = true
+                )
+                Spacer(modifier = Modifier.height(spacing.md))
             }
 
             if (uiState.errorMessage != null) {
-                Card(
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE)),
-                    border = BorderStroke(1.dp, Color(0xFFFFCDD2)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = uiState.errorMessage,
-                            color = Color(0xFFC62828),
-                            fontSize = 12.sp,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            text = "Retry",
-                            color = Color(0xFFC62828),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            modifier = Modifier
-                                .clickable { onRetryClick() }
-                                .padding(start = 8.dp)
-                        )
-                    }
-                }
+                NrityaFeedbackBanner(
+                    message = uiState.errorMessage,
+                    tone = NrityaStatusTone.Error,
+                    actionLabel = "Retry",
+                    onActionClick = onRetryClick
+                )
+                Spacer(modifier = Modifier.height(spacing.md))
             }
 
-            // Batches Selection Cards
-            Text(
-                text = "Select batch",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = DarkMaroonText
+            // Batches Selection Section
+            NrityaSectionHeader(
+                title = "Select batch",
+                useEditorialSerif = true
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(spacing.xs))
 
             if (uiState.batches.isEmpty() && !uiState.isLoading) {
-                Card(
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = CardBackground),
-                    border = BorderStroke(1.dp, CardBorder),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = "No teaching batches assigned.",
-                        fontSize = 13.sp,
-                        color = MutedBodyText,
-                        modifier = Modifier.padding(16.dp)
-                    )
-                }
+                NrityaEmptyState(
+                    eyebrow = "TEACHING BATCHES",
+                    title = "No teaching batches assigned.",
+                    description = "Your assigned academy batches will appear here once configured."
+                )
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                     uiState.batches.forEach { batch ->
                         val isSelected = uiState.selectedBatchId == batch.id
-                        val cardBg = if (isSelected) SoftLavenderBadge else CardBackground
-                        val cardBorder = if (isSelected) BorderStroke(1.5.dp, DeepPlum) else BorderStroke(1.dp, CardBorder)
-
-                        Card(
-                            shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(containerColor = cardBg),
-                            border = cardBorder,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onBatchSelect(batch.id) }
+                        NrityaCard(
+                            onClick = { onBatchSelect(batch.id) },
+                            containerColor = if (isSelected) scheme.primaryContainer else scheme.surface,
+                            borderColor = if (isSelected) scheme.primary else extended.cardBorder,
+                            borderWidth = if (isSelected) 1.5.dp else 1.dp,
+                            contentPadding = PaddingValues(spacing.md)
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = batch.title,
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = DarkMaroonText,
-                                        modifier = Modifier.weight(1f, fill = false)
-                                    )
-
-                                    if (isSelected) {
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Box(
-                                            modifier = Modifier
-                                                .background(DeepPlum, shape = RoundedCornerShape(10.dp))
-                                                .padding(horizontal = 8.dp, vertical = 3.dp)
-                                        ) {
-                                            Text(
-                                                text = "Active",
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color.White
-                                            )
-                                        }
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(4.dp))
-
                                 Text(
-                                    text = batch.schedule,
-                                    fontSize = 12.sp,
-                                    color = MutedBodyText
+                                    text = batch.title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isSelected) scheme.onPrimaryContainer else scheme.onSurface,
+                                    modifier = Modifier.weight(1f, fill = false)
                                 )
 
-                                Spacer(modifier = Modifier.height(10.dp))
-
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .background(CardBackground, shape = RoundedCornerShape(10.dp))
-                                            .padding(horizontal = 8.dp, vertical = 3.dp)
-                                    ) {
-                                        Text(
-                                            text = batch.studentCountBadge,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = DeepPlum
-                                        )
-                                    }
-
-                                    Box(
-                                        modifier = Modifier
-                                            .background(CardBackground, shape = RoundedCornerShape(10.dp))
-                                            .padding(horizontal = 8.dp, vertical = 3.dp)
-                                    ) {
-                                        Text(
-                                            text = batch.studioBadge,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = DeepPlum
-                                        )
-                                    }
+                                if (isSelected) {
+                                    Spacer(modifier = Modifier.width(spacing.xs))
+                                    NrityaStatusBadge(
+                                        text = "Active",
+                                        tone = NrityaStatusTone.Plum
+                                    )
                                 }
+                            }
+
+                            Spacer(modifier = Modifier.height(spacing.xxs))
+
+                            Text(
+                                text = batch.schedule,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (isSelected) scheme.onPrimaryContainer.copy(alpha = 0.85f) else scheme.onSurfaceVariant
+                            )
+
+                            Spacer(modifier = Modifier.height(spacing.sm))
+
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                                verticalArrangement = Arrangement.spacedBy(spacing.xxs)
+                            ) {
+                                NrityaStatusBadge(
+                                    text = batch.studentCountBadge,
+                                    tone = NrityaStatusTone.Gold,
+                                    bordered = true
+                                )
+                                NrityaStatusBadge(
+                                    text = batch.studioBadge,
+                                    tone = NrityaStatusTone.Neutral,
+                                    bordered = true
+                                )
                             }
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(spacing.xl))
 
             // Active Batch Students Section Header
             val activeBatch = uiState.batches.find { it.id == uiState.selectedBatchId } ?: uiState.batches.firstOrNull()
             val currentStudents = uiState.batchStudents
 
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                itemVerticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = if (activeBatch != null) "${activeBatch.title} Students" else "Batch Students",
-                    fontFamily = FontFamily.Serif,
-                    fontSize = 18.sp,
-                    color = DarkMaroonText
-                )
+            NrityaSectionHeader(
+                title = if (activeBatch != null) "${activeBatch.title} Students" else "Batch Students",
+                useEditorialSerif = true,
+                trailingContent = {
+                    NrityaStatusBadge(
+                        text = "Name A–Z ⇅",
+                        tone = NrityaStatusTone.Plum
+                    )
+                }
+            )
 
-                Text(
-                    text = "Name A–Z ⇅",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = DeepPlum
-                )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(spacing.sm))
 
             // Roster Students Card
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = CardBackground),
-                border = BorderStroke(1.dp, CardBorder),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    if (uiState.isLoadingStudents) {
-                        Box(
+            NrityaCard(contentPadding = PaddingValues(0.dp)) {
+                if (uiState.isLoadingStudents) {
+                    NrityaLoadingIndicator(
+                        message = "Loading student roster...",
+                        inline = true
+                    )
+                } else if (currentStudents.isEmpty()) {
+                    Text(
+                        text = "No active students enrolled in this batch.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = scheme.onSurfaceVariant,
+                        modifier = Modifier.padding(spacing.cardPadding)
+                    )
+                } else {
+                    currentStudents.forEachIndexed { index, student ->
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(20.dp),
-                            contentAlignment = Alignment.Center
+                                .defaultMinSize(minHeight = 56.dp)
+                                .clickable { onStudentClick(student) }
+                                .padding(spacing.md),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            CircularProgressIndicator(color = DeepPlum, strokeWidth = 2.dp)
-                        }
-                    } else if (currentStudents.isEmpty()) {
-                        Text(
-                            text = "No active students enrolled in this batch.",
-                            fontSize = 13.sp,
-                            color = MutedBodyText,
-                            modifier = Modifier.padding(16.dp)
-                        )
-                    } else {
-                        currentStudents.forEachIndexed { index, student ->
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onStudentClick(student) }
-                                    .padding(16.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.weight(1f)
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(scheme.primaryContainer),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(38.dp)
-                                            .clip(CircleShape)
-                                            .background(SoftLavenderBadge),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = student.initials,
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = DeepPlum
-                                        )
-                                    }
-
-                                    Spacer(modifier = Modifier.width(12.dp))
-
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = student.name,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = DarkMaroonText
-                                        )
-                                        Spacer(modifier = Modifier.height(2.dp))
-                                        Text(
-                                            text = student.levelAndAttendance,
-                                            fontSize = 12.sp,
-                                            color = MutedBodyText
-                                        )
-                                    }
+                                    Text(
+                                        text = student.initials,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = scheme.primary
+                                    )
                                 }
 
-                                Spacer(modifier = Modifier.width(8.dp))
+                                Spacer(modifier = Modifier.width(spacing.sm))
 
-                                IconButton(
-                                    onClick = { onStudentClick(student) },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Canvas(modifier = Modifier.size(12.dp)) {
-                                        val w = size.width
-                                        val h = size.height
-                                        val stroke = 1.5.dp.toPx()
-                                        drawLine(color = DeepPlum, start = Offset(0f, 0f), end = Offset(w, h / 2), strokeWidth = stroke, cap = StrokeCap.Round)
-                                        drawLine(color = DeepPlum, start = Offset(w, h / 2), end = Offset(0f, h), strokeWidth = stroke, cap = StrokeCap.Round)
-                                    }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = student.name,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = scheme.onSurface
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = student.levelAndAttendance,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = scheme.onSurfaceVariant
+                                    )
                                 }
                             }
 
-                            if (index < currentStudents.size - 1) {
-                                HorizontalDivider(
-                                    color = CardBorder,
-                                    thickness = 1.dp,
-                                    modifier = Modifier.padding(horizontal = 16.dp)
+                            Spacer(modifier = Modifier.width(spacing.xs))
+
+                            Canvas(modifier = Modifier.size(12.dp)) {
+                                val w = size.width
+                                val h = size.height
+                                val stroke = 1.6.dp.toPx()
+                                drawLine(
+                                    color = scheme.primary,
+                                    start = Offset(0f, 0f),
+                                    end = Offset(w, h / 2),
+                                    strokeWidth = stroke,
+                                    cap = StrokeCap.Round
+                                )
+                                drawLine(
+                                    color = scheme.primary,
+                                    start = Offset(w, h / 2),
+                                    end = Offset(0f, h),
+                                    strokeWidth = stroke,
+                                    cap = StrokeCap.Round
                                 )
                             }
+                        }
+
+                        if (index < currentStudents.size - 1) {
+                            HorizontalDivider(
+                                color = extended.cardBorder,
+                                thickness = 1.dp,
+                                modifier = Modifier.padding(horizontal = spacing.md)
+                            )
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(spacing.md))
 
             // Guidance Note
             Text(
                 text = uiState.guidanceNotice,
-                fontSize = 12.sp,
-                lineHeight = 17.sp,
-                color = MutedBodyText,
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(spacing.md))
 
-            // Open batch attendance button
-            OutlinedButton(
-                onClick = onOpenBatchAttendanceClick,
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = CardBackground,
-                    contentColor = DeepPlum
-                ),
-                border = BorderStroke(1.dp, CardBorder),
-                shape = RoundedCornerShape(20.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-            ) {
-                Text(
-                    text = "Open batch attendance",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = DeepPlum
-                )
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
+            // Open batch attendance CTA
+            NrityaSecondaryButton(
+                text = "Open batch attendance",
+                onClick = onOpenBatchAttendanceClick
+            )
         }
     }
 }
 
 @Preview(showBackground = true)
+@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun BatchStudentRosterScreenPreview() {
     NritahubTheme {

@@ -1,29 +1,36 @@
 package com.simats.nritahub.ui.notifications
 
+import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,24 +44,30 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.simats.nritahub.ui.theme.CardBackground
-import com.simats.nritahub.ui.theme.CardBorder
-import com.simats.nritahub.ui.theme.CreamBackground
-import com.simats.nritahub.ui.theme.DarkMaroonText
-import com.simats.nritahub.ui.theme.DeepPlum
-import com.simats.nritahub.ui.theme.MediumMaroonText
-import com.simats.nritahub.ui.theme.MutedBodyText
+import com.simats.nritahub.ui.components.NrityaCard
+import com.simats.nritahub.ui.components.NrityaEmptyState
+import com.simats.nritahub.ui.components.NrityaFeedbackBanner
+import com.simats.nritahub.ui.components.NrityaLoadingIndicator
+import com.simats.nritahub.ui.components.NrityaRefreshIconButton
+import com.simats.nritahub.ui.components.NrityaSalangaiBadge
+import com.simats.nritahub.ui.components.NrityaStatusBadge
+import com.simats.nritahub.ui.components.NrityaStatusTone
+import com.simats.nritahub.ui.components.NrityaTalaRhythmLine
+import com.simats.nritahub.ui.components.NrityaTintedCard
+import com.simats.nritahub.ui.components.NrityaTopBar
 import com.simats.nritahub.ui.theme.NritahubTheme
-import com.simats.nritahub.ui.theme.SoftLavenderBadge
+import com.simats.nritahub.ui.theme.NrityaShapeTokens
+import com.simats.nritahub.ui.theme.NrityaTheme
 
 @Composable
 fun NotificationsScreen(
@@ -103,158 +116,167 @@ fun NotificationsContent(
     onNotificationClick: (NotificationItem) -> Unit,
     onBackClick: () -> Unit
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val extended = NrityaTheme.colors
+    val spacing = NrityaTheme.spacing
+    val layoutDirection = LocalLayoutDirection.current
+    val canMarkAllRead = !uiState.isUpdating && uiState.unreadCount > 0
+
     Scaffold(
-        containerColor = CreamBackground
+        containerColor = scheme.background
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(
+                    start = innerPadding.calculateStartPadding(layoutDirection),
+                    top = innerPadding.calculateTopPadding(),
+                    end = innerPadding.calculateEndPadding(layoutDirection)
+                )
+                .consumeWindowInsets(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp)
+                .padding(
+                    start = spacing.screenHorizontal,
+                    end = spacing.screenHorizontal,
+                    top = spacing.screenVertical,
+                    bottom = innerPadding.calculateBottomPadding() + spacing.xxxl
+                )
         ) {
-            // Header Bar
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                IconButton(
-                    onClick = onBackClick,
-                    modifier = Modifier.size(32.dp)
-                ) {
-                    Canvas(modifier = Modifier.size(16.dp)) {
-                        val w = size.width
-                        val h = size.height
-                        val stroke = 2.dp.toPx()
-                        drawLine(
-                            color = DeepPlum,
-                            start = Offset(w, h / 2),
-                            end = Offset(0f, h / 2),
-                            strokeWidth = stroke,
-                            cap = StrokeCap.Round
-                        )
-                        drawLine(
-                            color = DeepPlum,
-                            start = Offset(w * 0.4f, h * 0.2f),
-                            end = Offset(0f, h / 2),
-                            strokeWidth = stroke,
-                            cap = StrokeCap.Round
-                        )
-                        drawLine(
-                            color = DeepPlum,
-                            start = Offset(w * 0.4f, h * 0.8f),
-                            end = Offset(0f, h / 2),
-                            strokeWidth = stroke,
-                            cap = StrokeCap.Round
-                        )
-                    }
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "↻",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = DeepPlum,
-                        modifier = Modifier
-                            .clickable { onRefreshClick() }
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
+            // Heritage Top Bar with Refresh & Accessible Mark-All-Read Actions
+            NrityaTopBar(
+                onBackClick = onBackClick,
+                trailingContent = {
+                    NrityaRefreshIconButton(
+                        onClick = onRefreshClick,
+                        contentDescriptionText = "Refresh notifications"
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    // Checkmarks Mark All Read Icon
+                    Spacer(modifier = Modifier.width(spacing.xxs))
                     IconButton(
                         onClick = onMarkAllAsReadClick,
-                        modifier = Modifier.size(28.dp)
+                        enabled = canMarkAllRead,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .semantics { contentDescription = "Mark all notifications as read" }
                     ) {
-                        Canvas(modifier = Modifier.size(16.dp)) {
+                        val iconTint = if (canMarkAllRead) scheme.primary else scheme.onSurfaceVariant
+                        Canvas(modifier = Modifier.size(18.dp)) {
                             val w = size.width
                             val h = size.height
-                            val stroke = 1.8.dp.toPx()
-                            // Double checkmark
+                            val stroke = 1.9.dp.toPx()
                             drawPath(
                                 path = Path().apply {
-                                    moveTo(0f, h * 0.5f)
-                                    lineTo(w * 0.35f, h * 0.85f)
-                                    lineTo(w * 0.85f, h * 0.15f)
+                                    moveTo(w * 0.05f, h * 0.55f)
+                                    lineTo(w * 0.34f, h * 0.84f)
+                                    lineTo(w * 0.78f, h * 0.22f)
                                 },
-                                color = DeepPlum,
-                                style = Stroke(width = stroke, cap = StrokeCap.Round)
+                                color = iconTint,
+                                style = Stroke(
+                                    width = stroke,
+                                    cap = StrokeCap.Round,
+                                    join = StrokeJoin.Round
+                                )
+                            )
+                            drawPath(
+                                path = Path().apply {
+                                    moveTo(w * 0.48f, h * 0.72f)
+                                    lineTo(w * 0.58f, h * 0.84f)
+                                    lineTo(w * 0.96f, h * 0.28f)
+                                },
+                                color = iconTint,
+                                style = Stroke(
+                                    width = stroke,
+                                    cap = StrokeCap.Round,
+                                    join = StrokeJoin.Round
+                                )
                             )
                         }
                     }
                 }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Main Title
-            Text(
-                text = uiState.title,
-                fontFamily = FontFamily.Serif,
-                fontSize = 32.sp,
-                color = DarkMaroonText
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(spacing.sm))
 
-            // Sub-header Row (Unread Count & Mark All Read Link)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            // Editorial Header & Unread Summary Card
+            NrityaTintedCard(
+                useWarmAlternate = true,
+                contentPadding = PaddingValues(spacing.cardPadding)
             ) {
-                Box(
-                    modifier = Modifier
-                        .background(SoftLavenderBadge, shape = RoundedCornerShape(12.dp))
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
-                        text = "${uiState.unreadCount} unread",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = DeepPlum
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "ACADEMY ALERTS & UPDATES",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = extended.onGoldContainer
+                        )
+                        Spacer(modifier = Modifier.height(spacing.xxs))
+                        Text(
+                            text = uiState.title,
+                            style = MaterialTheme.typography.displaySmall,
+                            color = scheme.onSurface
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(spacing.sm))
+                    NrityaSalangaiBadge(size = 48.dp)
                 }
 
-                Text(
-                    text = if (uiState.isUpdating) "Updating..." else "Mark all as read",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (uiState.isUpdating || uiState.unreadCount == 0) MutedBodyText else DeepPlum,
-                    modifier = Modifier.clickable(enabled = !uiState.isUpdating && uiState.unreadCount > 0) {
-                        onMarkAllAsReadClick()
+                Spacer(modifier = Modifier.height(spacing.md))
+                NrityaTalaRhythmLine()
+                Spacer(modifier = Modifier.height(spacing.sm))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    NrityaStatusBadge(
+                        text = "${uiState.unreadCount} unread",
+                        tone = if (uiState.unreadCount > 0) NrityaStatusTone.Plum else NrityaStatusTone.Neutral,
+                        bordered = true
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 40.dp)
+                            .clip(NrityaShapeTokens.Pill)
+                            .clickable(enabled = canMarkAllRead) { onMarkAllAsReadClick() }
+                            .padding(horizontal = spacing.sm, vertical = spacing.xs),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (uiState.isUpdating) "Updating..." else "Mark all as read",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (canMarkAllRead) scheme.primary else scheme.onSurfaceVariant
+                        )
                     }
-                )
+                }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(spacing.md))
 
             if (uiState.isLoading || uiState.isUpdating) {
                 LinearProgressIndicator(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 12.dp),
-                    color = DeepPlum,
-                    trackColor = SoftLavenderBadge
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp)),
+                    color = scheme.primary,
+                    trackColor = scheme.primaryContainer
                 )
+                Spacer(modifier = Modifier.height(spacing.md))
             }
 
             uiState.errorMessage?.let { err ->
-                Card(
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFCECEC)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 12.dp)
-                ) {
-                    Text(
-                        text = err,
-                        fontSize = 12.sp,
-                        color = Color(0xFFB42318),
-                        modifier = Modifier.padding(12.dp)
-                    )
-                }
+                NrityaFeedbackBanner(
+                    message = err,
+                    tone = NrityaStatusTone.Error,
+                    actionLabel = "Retry",
+                    onActionClick = onRefreshClick
+                )
+                Spacer(modifier = Modifier.height(spacing.md))
             }
 
             // Category Filter Chips Row
@@ -262,12 +284,10 @@ fun NotificationsContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs)
             ) {
                 NotificationCategory.entries.forEach { category ->
                     val isSelected = uiState.selectedCategory == category
-                    val chipBg = if (isSelected) DeepPlum else Color(0xFFF3ECE5)
-                    val chipTextColor = if (isSelected) Color.White else DarkMaroonText
                     val label = when (category) {
                         NotificationCategory.ALL -> "All"
                         NotificationCategory.CLASSES -> "Classes"
@@ -276,25 +296,34 @@ fun NotificationsContent(
                         NotificationCategory.PROGRAMS -> "Programs"
                     }
 
-                    Box(
+                    Surface(
+                        shape = NrityaShapeTokens.Pill,
+                        color = if (isSelected) scheme.primary else scheme.surface,
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (isSelected) scheme.primary else extended.cardBorder
+                        ),
                         modifier = Modifier
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(chipBg)
+                            .defaultMinSize(minHeight = 40.dp)
+                            .clip(NrityaShapeTokens.Pill)
                             .clickable { onCategorySelect(category) }
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = label,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = chipTextColor
-                        )
+                        Box(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isSelected) scheme.onPrimary else scheme.onSurface
+                            )
+                        }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(spacing.md))
 
             // Notifications List
             val filteredList = if (uiState.selectedCategory == NotificationCategory.ALL) {
@@ -303,151 +332,179 @@ fun NotificationsContent(
                 uiState.notifications.filter { it.category == uiState.selectedCategory }
             }
 
-            if (filteredList.isEmpty() && !uiState.isLoading) {
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = CardBackground),
-                    border = BorderStroke(1.dp, CardBorder),
-                    modifier = Modifier.fillMaxWidth()
+            if (filteredList.isEmpty() && uiState.isLoading) {
+                NrityaLoadingIndicator(message = "Loading notifications...")
+            } else if (filteredList.isEmpty()) {
+                NrityaEmptyState(
+                    eyebrow = "NOTIFICATIONS",
+                    title = "You are all caught up",
+                    description = "No notifications in this category at the moment.",
+                    actionLabel = "Refresh",
+                    onActionClick = onRefreshClick
+                )
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
                 ) {
-                    Text(
-                        text = "You are all caught up! No notifications in this category.",
-                        fontSize = 14.sp,
-                        color = MutedBodyText,
-                        modifier = Modifier.padding(20.dp)
-                    )
-                }
-            }
-
-            filteredList.forEach { item ->
-                val cardBg = if (item.isUnread) SoftLavenderBadge else CardBackground
-                val border = if (item.isUnread) null else BorderStroke(1.dp, CardBorder)
-
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = cardBg),
-                    border = border,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onNotificationClick(item) }
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Canvas(modifier = Modifier.size(16.dp)) {
-                                    val w = size.width
-                                    val h = size.height
-                                    val stroke = 1.5.dp.toPx()
-                                    when (item.categoryBadge) {
-                                        "CLASS" -> {
-                                            drawPath(
-                                                path = Path().apply {
-                                                    addRoundRect(
-                                                        RoundRect(
-                                                            rect = Rect(0f, h * 0.2f, w, h),
-                                                            cornerRadius = CornerRadius(4f, 4f)
-                                                        )
-                                                    )
-                                                },
-                                                color = DeepPlum,
-                                                style = Stroke(width = stroke)
-                                            )
-                                        }
-                                        "PRACTICE" -> {
-                                            drawCircle(color = DeepPlum, radius = size.width / 2, style = Stroke(width = stroke))
-                                            drawPath(
-                                                path = Path().apply {
-                                                    moveTo(w * 0.4f, h * 0.3f)
-                                                    lineTo(w * 0.7f, h * 0.5f)
-                                                    lineTo(w * 0.4f, h * 0.7f)
-                                                    close()
-                                                },
-                                                color = DeepPlum
-                                            )
-                                        }
-                                        "FEES" -> {
-                                            drawPath(
-                                                path = Path().apply {
-                                                    addRoundRect(
-                                                        RoundRect(
-                                                            rect = Rect(0f, h * 0.15f, w, h * 0.85f),
-                                                            cornerRadius = CornerRadius(4f, 4f)
-                                                        )
-                                                    )
-                                                },
-                                                color = DeepPlum,
-                                                style = Stroke(width = stroke)
-                                            )
-                                        }
-                                        else -> {
-                                            drawCircle(color = DeepPlum, radius = size.width / 2, style = Stroke(width = stroke))
-                                        }
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.width(8.dp))
-
-                                Text(
-                                    text = item.categoryBadge,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.8.sp,
-                                    color = DeepPlum
-                                )
-                            }
-
-                            if (item.isUnread) {
-                                Canvas(modifier = Modifier.size(8.dp)) {
-                                    drawCircle(color = Color(0xFF880E4F), radius = size.width / 2)
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        Text(
-                            text = item.title,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = DarkMaroonText
-                        )
-
-                        Spacer(modifier = Modifier.height(4.dp))
-
-                        Text(
-                            text = item.body,
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
-                            color = MutedBodyText
-                        )
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        Text(
-                            text = item.timestampText,
-                            fontSize = 11.sp,
-                            color = MutedBodyText
+                    filteredList.forEach { item ->
+                        NotificationItemCard(
+                            item = item,
+                            onClick = { onNotificationClick(item) }
                         )
                     }
                 }
-
-                Spacer(modifier = Modifier.height(12.dp))
             }
-
-            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }
 
+@Composable
+private fun NotificationItemCard(
+    item: NotificationItem,
+    onClick: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    val extended = NrityaTheme.colors
+    val spacing = NrityaTheme.spacing
+
+    NrityaCard(
+        onClick = onClick,
+        containerColor = if (item.isUnread) scheme.primaryContainer else scheme.surface,
+        borderColor = if (item.isUnread) scheme.primary.copy(alpha = 0.28f) else extended.cardBorder,
+        contentPadding = PaddingValues(spacing.md)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(if (item.isUnread) scheme.surface else scheme.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Canvas(modifier = Modifier.size(14.dp)) {
+                        val w = size.width
+                        val h = size.height
+                        val stroke = 1.5.dp.toPx()
+                        when (item.categoryBadge) {
+                            "CLASS" -> {
+                                drawPath(
+                                    path = Path().apply {
+                                        addRoundRect(
+                                            RoundRect(
+                                                rect = Rect(0f, h * 0.18f, w, h),
+                                                cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                                            )
+                                        )
+                                    },
+                                    color = scheme.primary,
+                                    style = Stroke(width = stroke)
+                                )
+                            }
+                            "PRACTICE" -> {
+                                drawCircle(
+                                    color = scheme.primary,
+                                    radius = size.width / 2f,
+                                    style = Stroke(width = stroke)
+                                )
+                                drawPath(
+                                    path = Path().apply {
+                                        moveTo(w * 0.40f, h * 0.30f)
+                                        lineTo(w * 0.72f, h * 0.50f)
+                                        lineTo(w * 0.40f, h * 0.70f)
+                                        close()
+                                    },
+                                    color = scheme.primary
+                                )
+                            }
+                            "FEES" -> {
+                                drawPath(
+                                    path = Path().apply {
+                                        addRoundRect(
+                                            RoundRect(
+                                                rect = Rect(0f, h * 0.15f, w, h * 0.85f),
+                                                cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                                            )
+                                        )
+                                    },
+                                    color = scheme.primary,
+                                    style = Stroke(width = stroke)
+                                )
+                            }
+                            else -> {
+                                drawCircle(
+                                    color = scheme.primary,
+                                    radius = size.width / 2f,
+                                    style = Stroke(width = stroke)
+                                )
+                                drawCircle(
+                                    color = extended.goldAccent,
+                                    radius = 2.dp.toPx(),
+                                    center = Offset(w / 2f, h / 2f)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(spacing.xs))
+
+                Text(
+                    text = item.categoryBadge,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.primary
+                )
+            }
+
+            if (item.isUnread) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "NEW",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.primary
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Canvas(modifier = Modifier.size(8.dp)) {
+                        drawCircle(color = scheme.primary, radius = size.width / 2f)
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(spacing.sm))
+
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = if (item.isUnread) scheme.onPrimaryContainer else scheme.onSurface
+        )
+
+        Spacer(modifier = Modifier.height(spacing.xxs))
+
+        Text(
+            text = item.body,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (item.isUnread) scheme.onPrimaryContainer.copy(alpha = 0.86f) else scheme.onSurfaceVariant
+        )
+
+        Spacer(modifier = Modifier.height(spacing.sm))
+
+        Text(
+            text = item.timestampText,
+            style = MaterialTheme.typography.labelSmall,
+            color = extended.onGoldContainer
+        )
+    }
+}
+
 @Preview(showBackground = true)
+@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun NotificationsScreenPreview() {
     NritahubTheme {

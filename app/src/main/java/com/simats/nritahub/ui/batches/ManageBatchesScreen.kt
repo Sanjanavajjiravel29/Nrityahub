@@ -1,14 +1,23 @@
 package com.simats.nritahub.ui.batches
 
+import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,23 +26,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -48,27 +53,35 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.simats.nritahub.ui.admin.AdminBottomNavigationBar
 import com.simats.nritahub.ui.admin.AdminTab
-import com.simats.nritahub.ui.theme.CardBackground
-import com.simats.nritahub.ui.theme.CardBorder
-import com.simats.nritahub.ui.theme.CreamBackground
-import com.simats.nritahub.ui.theme.DarkMaroonText
-import com.simats.nritahub.ui.theme.DeepPlum
-import com.simats.nritahub.ui.theme.MediumMaroonText
-import com.simats.nritahub.ui.theme.MutedBodyText
+import com.simats.nritahub.ui.components.NrityaCard
+import com.simats.nritahub.ui.components.NrityaEmptyState
+import com.simats.nritahub.ui.components.NrityaFeedbackBanner
+import com.simats.nritahub.ui.components.NrityaLoadingIndicator
+import com.simats.nritahub.ui.components.NrityaMiniTalaAccent
+import com.simats.nritahub.ui.components.NrityaPrimaryButton
+import com.simats.nritahub.ui.components.NrityaRefreshIconButton
+import com.simats.nritahub.ui.components.NrityaScheduleCalendarBadge
+import com.simats.nritahub.ui.components.NrityaSecondaryButton
+import com.simats.nritahub.ui.components.NrityaSectionHeader
+import com.simats.nritahub.ui.components.NrityaStatusBadge
+import com.simats.nritahub.ui.components.NrityaStatusTone
+import com.simats.nritahub.ui.components.NrityaTalaRhythmLine
+import com.simats.nritahub.ui.components.NrityaTempleCrestBadge
+import com.simats.nritahub.ui.components.NrityaTintedCard
+import com.simats.nritahub.ui.theme.NrityaShapeTokens
+import com.simats.nritahub.ui.theme.NrityaSpacing
+import com.simats.nritahub.ui.theme.NrityaTheme
 import com.simats.nritahub.ui.theme.NritahubTheme
-import com.simats.nritahub.ui.theme.SoftLavenderBadge
 
 @Composable
 fun ManageBatchesScreen(
@@ -153,6 +166,7 @@ fun ManageBatchesScreen(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ManageBatchesContent(
     uiState: ManageBatchesUiState,
@@ -203,8 +217,13 @@ fun ManageBatchesContent(
     onCloseRemoveStudentConfirmDialog: () -> Unit = {},
     onConfirmRemoveStudent: () -> Unit = {}
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val extended = NrityaTheme.colors
+    val spacing = NrityaTheme.spacing
+    val layoutDirection = LocalLayoutDirection.current
+
     Scaffold(
-        containerColor = CreamBackground,
+        containerColor = scheme.background,
         bottomBar = {
             AdminBottomNavigationBar(
                 selectedTab = uiState.selectedTab,
@@ -215,315 +234,218 @@ fun ManageBatchesContent(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(
+                    start = innerPadding.calculateStartPadding(layoutDirection),
+                    top = innerPadding.calculateTopPadding(),
+                    end = innerPadding.calculateEndPadding(layoutDirection)
+                )
+                .consumeWindowInsets(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp)
+                .padding(
+                    start = spacing.screenHorizontal,
+                    end = spacing.screenHorizontal,
+                    top = spacing.screenVertical,
+                    bottom = innerPadding.calculateBottomPadding() + spacing.xxxl
+                )
         ) {
+            NrityaTempleCrestBadge(label = "ADMIN OPERATIONS")
+
+            Spacer(modifier = Modifier.height(spacing.sm))
+
+            // Heritage Header Card
+            NrityaTintedCard(
+                useWarmAlternate = true,
+                contentPadding = PaddingValues(spacing.cardPadding)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "BATCHES · STUDENTS · STAFF",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = extended.onGoldContainer
+                        )
+                        Spacer(modifier = Modifier.height(spacing.xxs))
+                        Text(
+                            text = "Academy Roster & Batches",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = scheme.onSurface
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(spacing.sm))
+                    NrityaScheduleCalendarBadge(size = 46.dp)
+                }
+
+                Spacer(modifier = Modifier.height(spacing.sm))
+                NrityaTalaRhythmLine()
+            }
+
+            Spacer(modifier = Modifier.height(spacing.md))
+
             // Mode Toggle Segmented Control Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs)
             ) {
                 BatchMode.entries.forEach { mode ->
                     val isSelected = uiState.activeMode == mode
-                    val chipBg = if (isSelected) DeepPlum else SoftLavenderBadge
-                    val chipTextColor = if (isSelected) Color.White else DarkMaroonText
                     val label = when (mode) {
-                        BatchMode.BATCHES -> "Batches & Schedule"
-                        BatchMode.STUDENTS -> "Students List"
-                        BatchMode.STAFF -> "Staff List"
+                        BatchMode.BATCHES -> "Batches"
+                        BatchMode.STUDENTS -> "Students"
+                        BatchMode.STAFF -> "Staff"
                     }
 
-                    Box(
+                    Surface(
+                        shape = NrityaShapeTokens.CardNested,
+                        color = if (isSelected) scheme.primary else scheme.surface,
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (isSelected) scheme.primary else extended.cardBorder
+                        ),
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(chipBg)
+                            .defaultMinSize(minHeight = 44.dp)
+                            .clip(NrityaShapeTokens.CardNested)
                             .clickable { onModeSelect(mode) }
-                            .padding(vertical = 12.dp),
-                        contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = label,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = chipTextColor
-                        )
+                        Box(
+                            modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSelected) scheme.onPrimary else scheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(spacing.md))
 
             if (uiState.userManagementErrorMessage != null) {
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE)),
-                    border = BorderStroke(1.dp, Color(0xFFFFCDD2)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = uiState.userManagementErrorMessage ?: "",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFFC62828),
-                            modifier = Modifier.weight(1f)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "✕",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFFC62828),
-                            modifier = Modifier.clickable { onDismissMessageBanner() }
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(12.dp))
+                NrityaFeedbackBanner(
+                    message = uiState.userManagementErrorMessage.orEmpty(),
+                    tone = NrityaStatusTone.Error,
+                    actionLabel = "Dismiss",
+                    onActionClick = onDismissMessageBanner
+                )
+                Spacer(modifier = Modifier.height(spacing.sm))
             }
 
             if (uiState.userManagementSuccessMessage != null) {
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9)),
-                    border = BorderStroke(1.dp, Color(0xFFC8E6C9)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = uiState.userManagementSuccessMessage ?: "",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF2E7D32),
-                            modifier = Modifier.weight(1f)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "✕",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF2E7D32),
-                            modifier = Modifier.clickable { onDismissMessageBanner() }
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(12.dp))
+                NrityaFeedbackBanner(
+                    message = uiState.userManagementSuccessMessage.orEmpty(),
+                    tone = NrityaStatusTone.Success,
+                    actionLabel = "Dismiss",
+                    onActionClick = onDismissMessageBanner
+                )
+                Spacer(modifier = Modifier.height(spacing.sm))
             }
+
             when (uiState.activeMode) {
                 BatchMode.STUDENTS -> {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Enrolled Students Roster (${uiState.studentsList.size})",
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = DarkMaroonText
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Students can only login using admin-created profiles.",
-                                fontSize = 12.sp,
-                                color = MutedBodyText
+                    NrityaSectionHeader(
+                        title = "Enrolled Students (${uiState.studentsList.size})",
+                        subtitle = "Students can only login using admin-created profiles.",
+                        useEditorialSerif = true,
+                        trailingContent = {
+                            NrityaRefreshIconButton(
+                                onClick = onRefreshUsers,
+                                contentDescriptionText = "Refresh student roster"
                             )
                         }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        IconButton(onClick = onRefreshUsers) {
-                            Text(text = "↻", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = DeepPlum)
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(12.dp))
+                    )
+                    Spacer(modifier = Modifier.height(spacing.sm))
 
                     if (uiState.isUsersLoading) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 12.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                color = DeepPlum,
-                                strokeWidth = 2.dp
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                text = "Loading student roster from server...",
-                                fontSize = 12.sp,
-                                color = MutedBodyText
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
+                        NrityaLoadingIndicator(
+                            message = "Loading student roster from server...",
+                            inline = true
+                        )
+                        Spacer(modifier = Modifier.height(spacing.sm))
                     }
 
                     if (uiState.createdStudentSuccessName != null) {
-                        Card(
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9)),
-                            border = BorderStroke(1.dp, Color(0xFFC8E6C9)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = "✓ Student profile & credentials created for ${uiState.createdStudentSuccessName}! Login status set to Active.",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF2E7D32),
-                                modifier = Modifier.padding(14.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(12.dp))
+                        NrityaFeedbackBanner(
+                            message = "Student profile & credentials created for ${uiState.createdStudentSuccessName}! Login status set to Active.",
+                            tone = NrityaStatusTone.Success
+                        )
+                        Spacer(modifier = Modifier.height(spacing.sm))
                     }
 
                     if (uiState.showCreateStudentForm) {
-                        Card(
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(containerColor = CardBackground),
-                            border = BorderStroke(1.5.dp, DeepPlum),
-                            modifier = Modifier.fillMaxWidth()
+                        NrityaCard(
+                            borderColor = scheme.primary,
+                            borderWidth = 1.5.dp
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(18.dp)
-                            ) {
-                                Text(
-                                    text = "Create Student Profile & Issue Credentials",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = DarkMaroonText
-                                )
+                            Text(
+                                text = "Create Student Profile & Issue Credentials",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = scheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(spacing.md))
 
-                                Spacer(modifier = Modifier.height(12.dp))
+                            BatchFormField(
+                                label = "Student full name",
+                                value = uiState.newStudentNameInput,
+                                onValueChange = onNewStudentNameChange
+                            )
+                            BatchFormField(
+                                label = "Assign batch",
+                                value = uiState.newStudentBatchInput,
+                                onValueChange = onNewStudentBatchChange
+                            )
+                            BatchFormField(
+                                label = "Student login username / ID",
+                                value = uiState.newStudentUsernameInput,
+                                onValueChange = onNewStudentUsernameChange
+                            )
+                            BatchFormField(
+                                label = "Initial login password",
+                                value = uiState.newStudentPasswordInput,
+                                onValueChange = onNewStudentPasswordChange
+                            )
 
-                                Text(text = "Student full name", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DarkMaroonText)
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Card(
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = CardDefaults.cardColors(containerColor = CardBackground),
-                                    border = BorderStroke(1.dp, CardBorder),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Box(modifier = Modifier.padding(12.dp)) {
-                                        BasicTextField(
-                                            value = uiState.newStudentNameInput,
-                                            onValueChange = onNewStudentNameChange,
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                    }
-                                }
+                            Spacer(modifier = Modifier.height(spacing.xs))
 
-                                Spacer(modifier = Modifier.height(10.dp))
-
-                                Text(text = "Assign batch", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DarkMaroonText)
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Card(
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = CardDefaults.cardColors(containerColor = CardBackground),
-                                    border = BorderStroke(1.dp, CardBorder),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Box(modifier = Modifier.padding(12.dp)) {
-                                        BasicTextField(
-                                            value = uiState.newStudentBatchInput,
-                                            onValueChange = onNewStudentBatchChange,
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(10.dp))
-
-                                Text(text = "Student login username / ID", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DarkMaroonText)
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Card(
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = CardDefaults.cardColors(containerColor = CardBackground),
-                                    border = BorderStroke(1.dp, CardBorder),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Box(modifier = Modifier.padding(12.dp)) {
-                                        BasicTextField(
-                                            value = uiState.newStudentUsernameInput,
-                                            onValueChange = onNewStudentUsernameChange,
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(10.dp))
-
-                                Text(text = "Initial login password", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DarkMaroonText)
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Card(
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = CardDefaults.cardColors(containerColor = CardBackground),
-                                    border = BorderStroke(1.dp, CardBorder),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Box(modifier = Modifier.padding(12.dp)) {
-                                        BasicTextField(
-                                            value = uiState.newStudentPasswordInput,
-                                            onValueChange = onNewStudentPasswordChange,
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(14.dp))
-
-                                Button(
-                                    onClick = onCreateStudentSubmit,
-                                    enabled = !uiState.isCreatingUser,
-                                    colors = ButtonDefaults.buttonColors(containerColor = SoftLavenderBadge, contentColor = DeepPlum),
-                                    shape = RoundedCornerShape(16.dp),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(46.dp)
-                                ) {
-                                    Text(
-                                        text = if (uiState.isCreatingUser) "Creating Account..." else "Create Profile & Issue Credentials",
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = DeepPlum
-                                    )
-                                }
-                            }
+                            NrityaPrimaryButton(
+                                text = if (uiState.isCreatingUser) "Creating Account..." else "Create Profile & Issue Credentials",
+                                onClick = onCreateStudentSubmit,
+                                enabled = !uiState.isCreatingUser,
+                                isLoading = uiState.isCreatingUser,
+                                minHeight = NrityaSpacing.compactButtonHeight,
+                                shape = NrityaShapeTokens.ButtonCompact
+                            )
                         }
 
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(spacing.md))
                     }
 
-                    Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = CardBackground),
-                        border = BorderStroke(1.dp, CardBorder),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
+                    NrityaCard(contentPadding = PaddingValues(0.dp)) {
+                        if (uiState.studentsList.isEmpty() && !uiState.isUsersLoading) {
+                            Text(
+                                text = "No students loaded yet.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = scheme.onSurfaceVariant,
+                                modifier = Modifier.padding(spacing.cardPadding)
+                            )
+                        } else {
                             uiState.studentsList.forEachIndexed { index, student ->
                                 val isExpanded = uiState.expandedStudentId == student.id
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable { onToggleExpandStudent(student.id) }
-                                        .padding(16.dp)
+                                        .padding(spacing.md)
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -538,482 +460,260 @@ fun ManageBatchesContent(
                                                 modifier = Modifier
                                                     .size(38.dp)
                                                     .clip(CircleShape)
-                                                    .background(SoftLavenderBadge),
+                                                    .background(scheme.primaryContainer),
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 Text(
                                                     text = student.initials,
-                                                    fontSize = 13.sp,
+                                                    style = MaterialTheme.typography.labelLarge,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = DeepPlum
+                                                    color = scheme.primary
                                                 )
                                             }
-                                            Spacer(modifier = Modifier.width(12.dp))
+                                            Spacer(modifier = Modifier.width(spacing.sm))
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(
                                                     text = student.name,
-                                                    fontSize = 14.sp,
+                                                    style = MaterialTheme.typography.titleSmall,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = DarkMaroonText
+                                                    color = scheme.onSurface
                                                 )
                                                 Spacer(modifier = Modifier.height(2.dp))
                                                 Text(
                                                     text = student.batchName,
-                                                    fontSize = 12.sp,
-                                                    color = MutedBodyText
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = scheme.onSurfaceVariant
                                                 )
                                             }
                                         }
 
-                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Spacer(modifier = Modifier.width(spacing.xs))
 
-                                        Box(
-                                            modifier = Modifier
-                                                .background(if (isExpanded) SoftLavenderBadge else Color(0xFFE8F5E9), shape = RoundedCornerShape(10.dp))
-                                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                                        ) {
-                                            Text(
-                                                text = if (isExpanded) "Hide Credentials" else "View Credentials",
-                                                fontSize = 10.sp,
-                                                maxLines = 1,
-                                                softWrap = false,
-                                                fontWeight = FontWeight.Bold,
-                                                color = if (isExpanded) DeepPlum else Color(0xFF2E7D32)
-                                            )
-                                        }
+                                        NrityaStatusBadge(
+                                            text = if (isExpanded) "Hide" else "Credentials",
+                                            tone = if (isExpanded) NrityaStatusTone.Plum else NrityaStatusTone.Success,
+                                            bordered = true
+                                        )
                                     }
 
                                     if (isExpanded) {
-                                        Spacer(modifier = Modifier.height(10.dp))
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .background(SoftLavenderBadge, shape = RoundedCornerShape(12.dp))
-                                                .padding(12.dp)
+                                        Spacer(modifier = Modifier.height(spacing.sm))
+                                        NrityaTintedCard(
+                                            shape = NrityaShapeTokens.Badge,
+                                            contentPadding = PaddingValues(spacing.sm)
                                         ) {
-                                            Column {
-                                                Text(
-                                                    text = "STUDENT LOGIN CREDENTIALS (ADMIN ISSUED)",
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = DeepPlum
-                                                )
-                                                Spacer(modifier = Modifier.height(4.dp))
-                                                Text(
-                                                    text = "Username / ID: ${student.username}",
-                                                    fontSize = 12.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = DarkMaroonText
-                                                )
-                                                Spacer(modifier = Modifier.height(2.dp))
-                                                Text(
-                                                    text = "Password: ${student.passwordMasked}",
-                                                    fontSize = 12.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = DarkMaroonText
-                                                )
-                                                Spacer(modifier = Modifier.height(8.dp))
-                                                OutlinedButton(
-                                                    onClick = { onOpenResetPasswordDialog(student.numericId, student.name, "student") },
-                                                    colors = ButtonDefaults.outlinedButtonColors(
-                                                        containerColor = Color.White,
-                                                        contentColor = DeepPlum
-                                                    ),
-                                                    border = BorderStroke(1.dp, DeepPlum),
-                                                    shape = RoundedCornerShape(10.dp),
-                                                    modifier = Modifier.height(34.dp)
-                                                ) {
-                                                    Text(
-                                                        text = "Admin Reset Password",
-                                                        fontSize = 11.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = DeepPlum
-                                                    )
-                                                }
-                                            }
+                                            Text(
+                                                text = "STUDENT LOGIN CREDENTIALS (ADMIN ISSUED)",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = scheme.primary
+                                            )
+                                            Spacer(modifier = Modifier.height(spacing.xxs))
+                                            Text(
+                                                text = "Username / ID: ${student.username}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = scheme.onPrimaryContainer
+                                            )
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = "Password: ${student.passwordMasked}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = scheme.onPrimaryContainer
+                                            )
+                                            Spacer(modifier = Modifier.height(spacing.xs))
+                                            NrityaSecondaryButton(
+                                                text = "Admin Reset Password",
+                                                onClick = { onOpenResetPasswordDialog(student.numericId, student.name, "student") },
+                                                fillMaxWidth = false,
+                                                minHeight = NrityaSpacing.compactButtonHeight,
+                                                shape = NrityaShapeTokens.Badge
+                                            )
                                         }
                                     }
                                 }
 
                                 if (index < uiState.studentsList.size - 1) {
-                                    HorizontalDivider(color = CardBorder, thickness = 1.dp, modifier = Modifier.padding(horizontal = 16.dp))
-                                }
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    OutlinedButton(
-                        onClick = onToggleCreateStudentForm,
-                        colors = ButtonDefaults.outlinedButtonColors(containerColor = SoftLavenderBadge, contentColor = DeepPlum),
-                        border = BorderStroke(1.dp, CardBorder),
-                        shape = RoundedCornerShape(20.dp),
-                        modifier = Modifier.fillMaxWidth().height(48.dp)
-                    ) {
-                        Text(
-                            text = if (uiState.showCreateStudentForm) "Close Profile Form" else "+ Create New Student Profile & Credentials (Admin Only)",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = DeepPlum
-                        )
-                    }
-                }
-
-                BatchMode.STAFF -> {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Academy Staff & Instructors (${uiState.staffList.size})",
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = DarkMaroonText
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Staff roles, assigned batches, and salary information.",
-                                fontSize = 12.sp,
-                                color = MutedBodyText
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        IconButton(onClick = onRefreshUsers) {
-                            Text(text = "↻", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = DeepPlum)
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    if (uiState.isUsersLoading) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 12.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                color = DeepPlum,
-                                strokeWidth = 2.dp
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                text = "Loading staff roster from server...",
-                                fontSize = 12.sp,
-                                color = MutedBodyText
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                    }
-
-                    if (uiState.createdStaffSuccessName != null) {
-                        Card(
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9)),
-                            border = BorderStroke(1.dp, Color(0xFFC8E6C9)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = "✓ Staff profile & credentials created for ${uiState.createdStaffSuccessName}! Status set to Active.",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF2E7D32),
-                                modifier = Modifier.padding(14.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(12.dp))
-                    }
-
-                    if (uiState.showCreateStaffForm) {
-                        Card(
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(containerColor = CardBackground),
-                            border = BorderStroke(1.5.dp, DeepPlum),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(18.dp)
-                            ) {
-                                Text(
-                                    text = "Create Staff Profile & Issue Credentials",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = DarkMaroonText
-                                )
-
-                                Spacer(modifier = Modifier.height(12.dp))
-
-                                Text(text = "Staff full name", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DarkMaroonText)
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Card(
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = CardDefaults.cardColors(containerColor = CardBackground),
-                                    border = BorderStroke(1.dp, CardBorder),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Box(modifier = Modifier.padding(12.dp)) {
-                                        BasicTextField(
-                                            value = uiState.newStaffNameInput,
-                                            onValueChange = onNewStaffNameChange,
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(10.dp))
-
-                                Text(text = "Staff role / designation", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DarkMaroonText)
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Card(
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = CardDefaults.cardColors(containerColor = CardBackground),
-                                    border = BorderStroke(1.dp, CardBorder),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Box(modifier = Modifier.padding(12.dp)) {
-                                        BasicTextField(
-                                            value = uiState.newStaffRoleInput,
-                                            onValueChange = onNewStaffRoleChange,
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(10.dp))
-
-                                Text(text = "Assigned batches", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DarkMaroonText)
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Card(
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = CardDefaults.cardColors(containerColor = CardBackground),
-                                    border = BorderStroke(1.dp, CardBorder),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Box(modifier = Modifier.padding(12.dp)) {
-                                        BasicTextField(
-                                            value = uiState.newStaffBatchesInput,
-                                            onValueChange = onNewStaffBatchesChange,
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(10.dp))
-
-                                Text(text = "Monthly salary payout", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DarkMaroonText)
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Card(
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = CardDefaults.cardColors(containerColor = CardBackground),
-                                    border = BorderStroke(1.dp, CardBorder),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Box(modifier = Modifier.padding(12.dp)) {
-                                        BasicTextField(
-                                            value = uiState.newStaffSalaryInput,
-                                            onValueChange = onNewStaffSalaryChange,
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(10.dp))
-
-                                Text(text = "Staff login username / ID", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DarkMaroonText)
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Card(
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = CardDefaults.cardColors(containerColor = CardBackground),
-                                    border = BorderStroke(1.dp, CardBorder),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Box(modifier = Modifier.padding(12.dp)) {
-                                        BasicTextField(
-                                            value = uiState.newStaffUsernameInput,
-                                            onValueChange = onNewStaffUsernameChange,
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(10.dp))
-
-                                Text(text = "Initial login password", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DarkMaroonText)
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Card(
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = CardDefaults.cardColors(containerColor = CardBackground),
-                                    border = BorderStroke(1.dp, CardBorder),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Box(modifier = Modifier.padding(12.dp)) {
-                                        BasicTextField(
-                                            value = uiState.newStaffPasswordInput,
-                                            onValueChange = onNewStaffPasswordChange,
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(14.dp))
-
-                                Button(
-                                    onClick = onCreateStaffSubmit,
-                                    enabled = !uiState.isCreatingUser,
-                                    colors = ButtonDefaults.buttonColors(containerColor = SoftLavenderBadge, contentColor = DeepPlum),
-                                    shape = RoundedCornerShape(16.dp),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(46.dp)
-                                ) {
-                                    Text(
-                                        text = if (uiState.isCreatingUser) "Creating Account..." else "Create Staff Profile & Issue Credentials",
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = DeepPlum
+                                    HorizontalDivider(
+                                        color = extended.cardBorder,
+                                        thickness = 1.dp,
+                                        modifier = Modifier.padding(horizontal = spacing.md)
                                     )
                                 }
                             }
                         }
-
-                        Spacer(modifier = Modifier.height(14.dp))
                     }
 
-                    Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = CardBackground),
-                        border = BorderStroke(1.dp, CardBorder),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
+                    Spacer(modifier = Modifier.height(spacing.md))
+
+                    NrityaSecondaryButton(
+                        text = if (uiState.showCreateStudentForm) "Close Profile Form" else "+ Create New Student Profile",
+                        onClick = onToggleCreateStudentForm
+                    )
+                }
+
+                BatchMode.STAFF -> {
+                    NrityaSectionHeader(
+                        title = "Academy Staff (${uiState.staffList.size})",
+                        subtitle = "Staff roles, assigned batches, and salary information.",
+                        useEditorialSerif = true,
+                        trailingContent = {
+                            NrityaRefreshIconButton(
+                                onClick = onRefreshUsers,
+                                contentDescriptionText = "Refresh staff roster"
+                            )
+                        }
+                    )
+                    Spacer(modifier = Modifier.height(spacing.sm))
+
+                    if (uiState.isUsersLoading) {
+                        NrityaLoadingIndicator(
+                            message = "Loading staff roster from server...",
+                            inline = true
+                        )
+                        Spacer(modifier = Modifier.height(spacing.sm))
+                    }
+
+                    if (uiState.createdStaffSuccessName != null) {
+                        NrityaFeedbackBanner(
+                            message = "Staff profile & credentials created for ${uiState.createdStaffSuccessName}! Status set to Active.",
+                            tone = NrityaStatusTone.Success
+                        )
+                        Spacer(modifier = Modifier.height(spacing.sm))
+                    }
+
+                    if (uiState.showCreateStaffForm) {
+                        NrityaCard(
+                            borderColor = scheme.primary,
+                            borderWidth = 1.5.dp
+                        ) {
+                            Text(
+                                text = "Create Staff Profile & Issue Credentials",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = scheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(spacing.md))
+
+                            BatchFormField("Staff full name", uiState.newStaffNameInput, onNewStaffNameChange)
+                            BatchFormField("Staff role / designation", uiState.newStaffRoleInput, onNewStaffRoleChange)
+                            BatchFormField("Assigned batches", uiState.newStaffBatchesInput, onNewStaffBatchesChange)
+                            BatchFormField("Monthly salary payout", uiState.newStaffSalaryInput, onNewStaffSalaryChange)
+                            BatchFormField("Staff login username / ID", uiState.newStaffUsernameInput, onNewStaffUsernameChange)
+                            BatchFormField("Initial login password", uiState.newStaffPasswordInput, onNewStaffPasswordChange)
+
+                            Spacer(modifier = Modifier.height(spacing.xs))
+
+                            NrityaPrimaryButton(
+                                text = if (uiState.isCreatingUser) "Creating Account..." else "Create Staff Profile & Issue Credentials",
+                                onClick = onCreateStaffSubmit,
+                                enabled = !uiState.isCreatingUser,
+                                isLoading = uiState.isCreatingUser,
+                                minHeight = NrityaSpacing.compactButtonHeight,
+                                shape = NrityaShapeTokens.ButtonCompact
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(spacing.md))
+                    }
+
+                    NrityaCard(contentPadding = PaddingValues(0.dp)) {
+                        if (uiState.staffList.isEmpty() && !uiState.isUsersLoading) {
+                            Text(
+                                text = "No staff records loaded yet.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = scheme.onSurfaceVariant,
+                                modifier = Modifier.padding(spacing.cardPadding)
+                            )
+                        } else {
                             uiState.staffList.forEachIndexed { index, staff ->
                                 val isExpanded = uiState.expandedStaffId == staff.id
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable { onToggleExpandStaff(staff.id) }
-                                        .padding(16.dp)
+                                        .padding(spacing.md)
                                 ) {
-                                    Row(
+                                    FlowRow(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                                        verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                                        itemVerticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
                                             text = staff.name,
-                                            fontSize = 15.sp,
+                                            style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.Bold,
-                                            color = DarkMaroonText,
-                                            modifier = Modifier.weight(1f)
+                                            color = scheme.onSurface
                                         )
-
-                                        Spacer(modifier = Modifier.width(8.dp))
-
-                                        Box(
-                                            modifier = Modifier
-                                                .background(SoftLavenderBadge, shape = RoundedCornerShape(10.dp))
-                                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                                        ) {
-                                            Text(
-                                                text = if (isExpanded) "Hide Credentials" else "${staff.monthlySalary} · Credentials",
-                                                fontSize = 11.sp,
-                                                maxLines = 1,
-                                                softWrap = false,
-                                                fontWeight = FontWeight.Bold,
-                                                color = DeepPlum
-                                            )
-                                        }
+                                        NrityaStatusBadge(
+                                            text = if (isExpanded) "Hide Credentials" else "${staff.monthlySalary} · Credentials",
+                                            tone = NrityaStatusTone.Plum
+                                        )
                                     }
 
-                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Spacer(modifier = Modifier.height(spacing.xxs))
 
                                     Text(
                                         text = "${staff.role} · Batches: ${staff.assignedBatches}",
-                                        fontSize = 12.sp,
-                                        color = MutedBodyText
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = scheme.onSurfaceVariant
                                     )
 
                                     if (isExpanded) {
-                                        Spacer(modifier = Modifier.height(10.dp))
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .background(SoftLavenderBadge, shape = RoundedCornerShape(12.dp))
-                                                .padding(12.dp)
+                                        Spacer(modifier = Modifier.height(spacing.sm))
+                                        NrityaTintedCard(
+                                            shape = NrityaShapeTokens.Badge,
+                                            contentPadding = PaddingValues(spacing.sm)
                                         ) {
-                                            Column {
-                                                Text(
-                                                    text = "STAFF LOGIN CREDENTIALS",
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = DeepPlum
-                                                )
-                                                Spacer(modifier = Modifier.height(4.dp))
-                                                Text(
-                                                    text = "Username / ID: ${staff.username}",
-                                                    fontSize = 12.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = DarkMaroonText
-                                                )
-                                                Spacer(modifier = Modifier.height(2.dp))
-                                                Text(
-                                                    text = "Password: ${staff.passwordMasked}",
-                                                    fontSize = 12.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = DarkMaroonText
-                                                )
-                                                Spacer(modifier = Modifier.height(8.dp))
-                                                OutlinedButton(
-                                                    onClick = { onOpenResetPasswordDialog(staff.numericId, staff.name, "instructor") },
-                                                    colors = ButtonDefaults.outlinedButtonColors(
-                                                        containerColor = Color.White,
-                                                        contentColor = DeepPlum
-                                                    ),
-                                                    border = BorderStroke(1.dp, DeepPlum),
-                                                    shape = RoundedCornerShape(10.dp),
-                                                    modifier = Modifier.height(34.dp)
-                                                ) {
-                                                    Text(
-                                                        text = "Admin Reset Password",
-                                                        fontSize = 11.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = DeepPlum
-                                                    )
-                                                }
-                                            }
+                                            Text(
+                                                text = "STAFF LOGIN CREDENTIALS",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = scheme.primary
+                                            )
+                                            Spacer(modifier = Modifier.height(spacing.xxs))
+                                            Text(
+                                                text = "Username / ID: ${staff.username}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = scheme.onPrimaryContainer
+                                            )
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = "Password: ${staff.passwordMasked}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = scheme.onPrimaryContainer
+                                            )
+                                            Spacer(modifier = Modifier.height(spacing.xs))
+                                            NrityaSecondaryButton(
+                                                text = "Admin Reset Password",
+                                                onClick = { onOpenResetPasswordDialog(staff.numericId, staff.name, "instructor") },
+                                                fillMaxWidth = false,
+                                                minHeight = NrityaSpacing.compactButtonHeight,
+                                                shape = NrityaShapeTokens.Badge
+                                            )
                                         }
                                     }
                                 }
 
                                 if (index < uiState.staffList.size - 1) {
-                                    HorizontalDivider(color = CardBorder, thickness = 1.dp, modifier = Modifier.padding(horizontal = 16.dp))
+                                    HorizontalDivider(
+                                        color = extended.cardBorder,
+                                        thickness = 1.dp,
+                                        modifier = Modifier.padding(horizontal = spacing.md)
+                                    )
                                 }
                             }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(spacing.md))
 
-                    OutlinedButton(
-                        onClick = onToggleCreateStaffForm,
-                        colors = ButtonDefaults.outlinedButtonColors(containerColor = SoftLavenderBadge, contentColor = DeepPlum),
-                        border = BorderStroke(1.dp, CardBorder),
-                        shape = RoundedCornerShape(20.dp),
-                        modifier = Modifier.fillMaxWidth().height(48.dp)
-                    ) {
-                        Text(
-                            text = if (uiState.showCreateStaffForm) "Close Staff Form" else "+ Create New Staff Profile & Credentials (Admin Only)",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = DeepPlum
-                        )
-                    }
+                    NrityaSecondaryButton(
+                        text = if (uiState.showCreateStaffForm) "Close Staff Form" else "+ Create New Staff Profile",
+                        onClick = onToggleCreateStaffForm
+                    )
                 }
 
                 BatchMode.BATCHES -> {
@@ -1032,415 +732,194 @@ fun ManageBatchesContent(
                     ) {
                         Text(
                             text = if (uiState.isCreateBatchMode) "Create New Batch" else "Selected batch",
-                            fontSize = 15.sp,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = DarkMaroonText
+                            color = scheme.onSurface
                         )
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = onRefreshBatches, modifier = Modifier.size(30.dp)) {
-                                Text(text = "↻", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = DeepPlum)
-                            }
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Box(
+                            NrityaRefreshIconButton(
+                                onClick = onRefreshBatches,
+                                contentDescriptionText = "Refresh batches"
+                            )
+                            Spacer(modifier = Modifier.width(spacing.xxs))
+                            Surface(
+                                shape = NrityaShapeTokens.Pill,
+                                color = if (uiState.isCreateBatchMode) scheme.primary else scheme.primaryContainer,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(if (uiState.isCreateBatchMode) DeepPlum else SoftLavenderBadge)
+                                    .defaultMinSize(minHeight = 38.dp)
+                                    .clip(NrityaShapeTokens.Pill)
                                     .clickable { onToggleCreateBatchMode() }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
                             ) {
-                                Text(
-                                    text = if (uiState.isCreateBatchMode) "Cancel / View Batches" else "+ New Batch",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (uiState.isCreateBatchMode) Color.White else DeepPlum
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    if (uiState.isBatchesLoading) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), color = DeepPlum, strokeWidth = 2.dp)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Loading academy batches...", fontSize = 11.sp, color = MutedBodyText)
-                        }
-                    }
-
-                    if (!uiState.isCreateBatchMode) {
-                        Box(modifier = Modifier.fillMaxWidth()) {
-                        Card(
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = CardBackground),
-                            border = BorderStroke(1.dp, CardBorder),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { batchDropdownExpanded = true }
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = uiState.selectedBatchName,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = DarkMaroonText,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-
-                                Canvas(modifier = Modifier.size(12.dp)) {
-                                    val w = size.width
-                                    val h = size.height
-                                    val stroke = 1.8.dp.toPx()
-                                    drawLine(color = DeepPlum, start = Offset(0f, h * 0.3f), end = Offset(w * 0.5f, h * 0.8f), strokeWidth = stroke, cap = StrokeCap.Round)
-                                    drawLine(color = DeepPlum, start = Offset(w * 0.5f, h * 0.8f), end = Offset(w, h * 0.3f), strokeWidth = stroke, cap = StrokeCap.Round)
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = if (uiState.isCreateBatchMode) "View Batches" else "+ New Batch",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (uiState.isCreateBatchMode) scheme.onPrimary else scheme.onPrimaryContainer
+                                    )
                                 }
                             }
                         }
+                    }
 
-                        DropdownMenu(
+                    Spacer(modifier = Modifier.height(spacing.xs))
+
+                    if (uiState.isBatchesLoading) {
+                        NrityaLoadingIndicator(
+                            message = "Loading academy batches...",
+                            inline = true
+                        )
+                        Spacer(modifier = Modifier.height(spacing.xs))
+                    }
+
+                    if (!uiState.isCreateBatchMode) {
+                        BatchDropdownSelector(
+                            selectedValue = uiState.selectedBatchName,
+                            options = uiState.batchOptions,
                             expanded = batchDropdownExpanded,
-                            onDismissRequest = { batchDropdownExpanded = false },
-                            containerColor = Color.White
-                        ) {
-                            uiState.batchOptions.forEach { option ->
-                                DropdownMenuItem(
-                                    text = { Text(text = option, fontSize = 13.sp, color = DarkMaroonText) },
-                                    colors = MenuDefaults.itemColors(
-                                        textColor = DarkMaroonText
-                                    ),
-                                    onClick = {
-                                        onSelectedBatchSelect(option)
-                                        batchDropdownExpanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
+                            onExpandedChange = { batchDropdownExpanded = it },
+                            onSelect = onSelectedBatchSelect
+                        )
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(spacing.xs))
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .background(Color(0xFFE8F5E9), shape = RoundedCornerShape(12.dp))
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                            verticalArrangement = Arrangement.spacedBy(spacing.xxs)
                         ) {
-                            Text(
+                            NrityaStatusBadge(
                                 text = uiState.statusBadge,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF2E7D32)
+                                tone = NrityaStatusTone.Success,
+                                bordered = true
                             )
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .background(SoftLavenderBadge, shape = RoundedCornerShape(12.dp))
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
-                        ) {
-                            Text(
+                            NrityaStatusBadge(
                                 text = uiState.enrollmentBadge,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = DeepPlum
+                                tone = NrityaStatusTone.Plum
                             )
                         }
                     }
-                    }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(spacing.md))
 
-                    Text(
-                        text = "Batch name",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = DarkMaroonText
+                    BatchFormField(
+                        label = "Batch name",
+                        value = uiState.batchNameInput,
+                        onValueChange = onBatchNameChange
                     )
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = CardBackground),
-                        border = BorderStroke(1.dp, CardBorder),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Box(modifier = Modifier.padding(14.dp)) {
-                            BasicTextField(
-                                value = uiState.batchNameInput,
-                                onValueChange = onBatchNameChange,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Dance style",
-                                fontSize = 13.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = DarkMaroonText
+                                color = scheme.onSurface
                             )
-                            Spacer(modifier = Modifier.height(6.dp))
-
-                            Box(modifier = Modifier.fillMaxWidth()) {
-                                Card(
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = CardDefaults.cardColors(containerColor = CardBackground),
-                                    border = BorderStroke(1.dp, CardBorder),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { danceStyleExpanded = true }
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(text = uiState.danceStyle, fontSize = 13.sp, color = DarkMaroonText)
-                                        Canvas(modifier = Modifier.size(10.dp)) {
-                                            val stroke = 1.5.dp.toPx()
-                                            drawLine(color = DeepPlum, start = Offset(0f, size.height * 0.3f), end = Offset(size.width * 0.5f, size.height * 0.8f), strokeWidth = stroke)
-                                            drawLine(color = DeepPlum, start = Offset(size.width * 0.5f, size.height * 0.8f), end = Offset(size.width, size.height * 0.3f), strokeWidth = stroke)
-                                        }
-                                    }
-                                }
-
-                                DropdownMenu(
-                                    expanded = danceStyleExpanded,
-                                    onDismissRequest = { danceStyleExpanded = false },
-                                    containerColor = Color.White
-                                ) {
-                                    uiState.danceStyleOptions.forEach { option ->
-                                        DropdownMenuItem(
-                                            text = { Text(text = option, fontSize = 13.sp, color = DarkMaroonText) },
-                                            colors = MenuDefaults.itemColors(
-                                                textColor = DarkMaroonText
-                                            ),
-                                            onClick = {
-                                                onDanceStyleSelect(option)
-                                                danceStyleExpanded = false
-                                            }
-                                        )
-                                    }
-                                }
-                            }
+                            Spacer(modifier = Modifier.height(spacing.xxs))
+                            BatchDropdownSelector(
+                                selectedValue = uiState.danceStyle,
+                                options = uiState.danceStyleOptions,
+                                expanded = danceStyleExpanded,
+                                onExpandedChange = { danceStyleExpanded = it },
+                                onSelect = onDanceStyleSelect
+                            )
                         }
 
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Level",
-                                fontSize = 13.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = DarkMaroonText
+                                color = scheme.onSurface
                             )
-                            Spacer(modifier = Modifier.height(6.dp))
-
-                            Box(modifier = Modifier.fillMaxWidth()) {
-                                Card(
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = CardDefaults.cardColors(containerColor = CardBackground),
-                                    border = BorderStroke(1.dp, CardBorder),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { levelExpanded = true }
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(text = uiState.level, fontSize = 13.sp, color = DarkMaroonText)
-                                        Canvas(modifier = Modifier.size(10.dp)) {
-                                            val stroke = 1.5.dp.toPx()
-                                            drawLine(color = DeepPlum, start = Offset(0f, size.height * 0.3f), end = Offset(size.width * 0.5f, size.height * 0.8f), strokeWidth = stroke)
-                                            drawLine(color = DeepPlum, start = Offset(size.width * 0.5f, size.height * 0.8f), end = Offset(size.width, size.height * 0.3f), strokeWidth = stroke)
-                                        }
-                                    }
-                                }
-
-                                DropdownMenu(
-                                    expanded = levelExpanded,
-                                    onDismissRequest = { levelExpanded = false },
-                                    containerColor = Color.White
-                                ) {
-                                    uiState.levelOptions.forEach { option ->
-                                        DropdownMenuItem(
-                                            text = { Text(text = option, fontSize = 13.sp, color = DarkMaroonText) },
-                                            colors = MenuDefaults.itemColors(
-                                                textColor = DarkMaroonText
-                                            ),
-                                            onClick = {
-                                                onLevelSelect(option)
-                                                levelExpanded = false
-                                            }
-                                        )
-                                    }
-                                }
-                            }
+                            Spacer(modifier = Modifier.height(spacing.xxs))
+                            BatchDropdownSelector(
+                                selectedValue = uiState.level,
+                                options = uiState.levelOptions,
+                                expanded = levelExpanded,
+                                onExpandedChange = { levelExpanded = it },
+                                onSelect = onLevelSelect
+                            )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(spacing.sm))
 
                     Text(
                         text = "Assigned instructor",
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        color = DarkMaroonText
+                        color = scheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(spacing.xxs))
+                    BatchDropdownSelector(
+                        selectedValue = uiState.instructor,
+                        options = uiState.instructorOptions,
+                        expanded = instructorExpanded,
+                        onExpandedChange = { instructorExpanded = it },
+                        onSelect = onInstructorSelect
                     )
 
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        Card(
-                            shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(containerColor = CardBackground),
-                            border = BorderStroke(1.dp, CardBorder),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { instructorExpanded = true }
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(text = uiState.instructor, fontSize = 13.sp, color = DarkMaroonText)
-                                Canvas(modifier = Modifier.size(10.dp)) {
-                                    val stroke = 1.5.dp.toPx()
-                                    drawLine(color = DeepPlum, start = Offset(0f, size.height * 0.3f), end = Offset(size.width * 0.5f, size.height * 0.8f), strokeWidth = stroke)
-                                    drawLine(color = DeepPlum, start = Offset(size.width * 0.5f, size.height * 0.8f), end = Offset(size.width, size.height * 0.3f), strokeWidth = stroke)
-                                }
-                            }
-                        }
-
-                        DropdownMenu(
-                            expanded = instructorExpanded,
-                            onDismissRequest = { instructorExpanded = false },
-                            containerColor = Color.White
-                        ) {
-                            uiState.instructorOptions.forEach { option ->
-                                DropdownMenuItem(
-                                    text = { Text(text = option, fontSize = 13.sp, color = DarkMaroonText) },
-                                    colors = MenuDefaults.itemColors(
-                                        textColor = DarkMaroonText
-                                    ),
-                                    onClick = {
-                                        onInstructorSelect(option)
-                                        instructorExpanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(spacing.sm))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm)
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(text = "Capacity", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = DarkMaroonText)
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Card(
-                                shape = RoundedCornerShape(16.dp),
-                                colors = CardDefaults.cardColors(containerColor = CardBackground),
-                                border = BorderStroke(1.dp, CardBorder),
-                                modifier = Modifier.fillMaxWidth()
+                            Text(
+                                text = "Capacity",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = scheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(spacing.xxs))
+                            NrityaCard(
+                                shape = NrityaShapeTokens.Badge,
+                                contentPadding = PaddingValues(14.dp)
                             ) {
-                                Box(modifier = Modifier.padding(14.dp)) {
-                                    Text(text = uiState.capacity, fontSize = 13.sp, color = DarkMaroonText)
-                                }
+                                Text(
+                                    text = uiState.capacity,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = scheme.onSurface
+                                )
                             }
                         }
 
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(text = "Studio", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = DarkMaroonText)
-                            Spacer(modifier = Modifier.height(6.dp))
-
-                            Box(modifier = Modifier.fillMaxWidth()) {
-                                Card(
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = CardDefaults.cardColors(containerColor = CardBackground),
-                                    border = BorderStroke(1.dp, CardBorder),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { studioExpanded = true }
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(text = uiState.studio, fontSize = 13.sp, color = DarkMaroonText)
-                                        Canvas(modifier = Modifier.size(10.dp)) {
-                                            val stroke = 1.5.dp.toPx()
-                                            drawLine(color = DeepPlum, start = Offset(0f, size.height * 0.3f), end = Offset(size.width * 0.5f, size.height * 0.8f), strokeWidth = stroke)
-                                            drawLine(color = DeepPlum, start = Offset(size.width * 0.5f, size.height * 0.8f), end = Offset(size.width, size.height * 0.3f), strokeWidth = stroke)
-                                        }
-                                    }
-                                }
-
-                                DropdownMenu(
-                                    expanded = studioExpanded,
-                                    onDismissRequest = { studioExpanded = false },
-                                    containerColor = Color.White
-                                ) {
-                                    uiState.studioOptions.forEach { option ->
-                                        DropdownMenuItem(
-                                            text = { Text(text = option, fontSize = 13.sp, color = DarkMaroonText) },
-                                            colors = MenuDefaults.itemColors(
-                                                textColor = DarkMaroonText
-                                            ),
-                                            onClick = {
-                                                onStudioSelect(option)
-                                                studioExpanded = false
-                                            }
-                                        )
-                                    }
-                                }
-                            }
+                            Text(
+                                text = "Studio",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = scheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(spacing.xxs))
+                            BatchDropdownSelector(
+                                selectedValue = uiState.studio,
+                                options = uiState.studioOptions,
+                                expanded = studioExpanded,
+                                onExpandedChange = { studioExpanded = it },
+                                onSelect = onStudioSelect
+                            )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(spacing.xl))
 
-                    Text(
-                        text = "Weekly meeting schedule",
-                        fontFamily = FontFamily.Serif,
-                        fontSize = 22.sp,
-                        color = DarkMaroonText
+                    NrityaSectionHeader(
+                        title = "Weekly meeting schedule",
+                        useEditorialSerif = true,
+                        trailingContent = { NrityaMiniTalaAccent() }
                     )
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(spacing.sm))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1448,244 +927,156 @@ fun ManageBatchesContent(
                     ) {
                         uiState.allWeekDays.forEach { day ->
                             val isSelected = uiState.selectedDays.contains(day)
-                            val chipBg = if (isSelected) DeepPlum else SoftLavenderBadge
-                            val chipTextColor = if (isSelected) Color.White else DarkMaroonText
-
-                            Box(
+                            Surface(
+                                shape = NrityaShapeTokens.Badge,
+                                color = if (isSelected) scheme.primary else scheme.surface,
+                                border = BorderStroke(
+                                    width = 1.dp,
+                                    color = if (isSelected) scheme.primary else extended.cardBorder
+                                ),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(chipBg)
+                                    .defaultMinSize(minHeight = 40.dp)
+                                    .clip(NrityaShapeTokens.Badge)
                                     .clickable { onToggleDaySelect(day) }
-                                    .padding(vertical = 10.dp),
-                                contentAlignment = Alignment.Center
                             ) {
+                                Box(
+                                    modifier = Modifier.padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = if (isSelected) "$day ✓" else day,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isSelected) scheme.onPrimary else scheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(spacing.sm))
+
+                    NrityaCard {
+                        Text(
+                            text = "Same time on all selected days",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = scheme.onSurface
+                        )
+
+                        Spacer(modifier = Modifier.height(spacing.sm))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = if (isSelected) "$day ✓" else day,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = chipTextColor
+                                    text = "Start time",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = scheme.onSurfaceVariant
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                BatchTimeDropdown(
+                                    selectedTime = uiState.startTime,
+                                    timeOptions = uiState.timeOptions,
+                                    expanded = startTimeExpanded,
+                                    onExpandedChange = { startTimeExpanded = it },
+                                    onSelect = onStartTimeSelect
+                                )
+                            }
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "End time",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = scheme.onSurfaceVariant
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                BatchTimeDropdown(
+                                    selectedTime = uiState.endTime,
+                                    timeOptions = uiState.timeOptions,
+                                    expanded = endTimeExpanded,
+                                    onExpandedChange = { endTimeExpanded = it },
+                                    onSelect = onEndTimeSelect
                                 )
                             }
                         }
+
+                        Spacer(modifier = Modifier.height(spacing.sm))
+
+                        Text(
+                            text = uiState.timezoneNote,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = scheme.onSurfaceVariant
+                        )
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(spacing.md))
 
-                    Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = CardBackground),
-                        border = BorderStroke(1.dp, CardBorder),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(18.dp)
-                        ) {
-                            Text(
-                                text = "Same time on all selected days",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = DarkMaroonText
-                            )
-
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(text = "Start time", fontSize = 11.sp, color = MutedBodyText)
-                                    Spacer(modifier = Modifier.height(4.dp))
-
-                                    Box(modifier = Modifier.fillMaxWidth()) {
-                                        Card(
-                                            shape = RoundedCornerShape(12.dp),
-                                            colors = CardDefaults.cardColors(containerColor = CardBackground),
-                                            border = BorderStroke(1.dp, CardBorder),
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clickable { startTimeExpanded = true }
-                                        ) {
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(10.dp),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text(text = uiState.startTime, fontSize = 13.sp, color = DarkMaroonText)
-                                                Canvas(modifier = Modifier.size(14.dp)) {
-                                                    drawCircle(color = DeepPlum, radius = size.width / 2, style = Stroke(width = 1.5.dp.toPx()))
-                                                    drawLine(color = DeepPlum, start = Offset(size.width / 2, size.height / 2), end = Offset(size.width / 2, size.height * 0.2f), strokeWidth = 1.5.dp.toPx())
-                                                    drawLine(color = DeepPlum, start = Offset(size.width / 2, size.height / 2), end = Offset(size.width * 0.75f, size.height / 2), strokeWidth = 1.5.dp.toPx())
-                                                }
-                                            }
-                                        }
-
-                                        DropdownMenu(
-                                            expanded = startTimeExpanded,
-                                            onDismissRequest = { startTimeExpanded = false },
-                                            containerColor = Color.White
-                                        ) {
-                                            uiState.timeOptions.forEach { option ->
-                                                DropdownMenuItem(
-                                                    text = { Text(text = option, fontSize = 13.sp, color = DarkMaroonText) },
-                                                    colors = MenuDefaults.itemColors(
-                                                        textColor = DarkMaroonText
-                                                    ),
-                                                    onClick = {
-                                                        onStartTimeSelect(option)
-                                                        startTimeExpanded = false
-                                                    }
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(text = "End time", fontSize = 11.sp, color = MutedBodyText)
-                                    Spacer(modifier = Modifier.height(4.dp))
-
-                                    Box(modifier = Modifier.fillMaxWidth()) {
-                                        Card(
-                                            shape = RoundedCornerShape(12.dp),
-                                            colors = CardDefaults.cardColors(containerColor = CardBackground),
-                                            border = BorderStroke(1.dp, CardBorder),
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clickable { endTimeExpanded = true }
-                                        ) {
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(10.dp),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text(text = uiState.endTime, fontSize = 13.sp, color = DarkMaroonText)
-                                                Canvas(modifier = Modifier.size(14.dp)) {
-                                                    drawCircle(color = DeepPlum, radius = size.width / 2, style = Stroke(width = 1.5.dp.toPx()))
-                                                    drawLine(color = DeepPlum, start = Offset(size.width / 2, size.height / 2), end = Offset(size.width / 2, size.height * 0.2f), strokeWidth = 1.5.dp.toPx())
-                                                    drawLine(color = DeepPlum, start = Offset(size.width / 2, size.height / 2), end = Offset(size.width * 0.75f, size.height / 2), strokeWidth = 1.5.dp.toPx())
-                                                }
-                                            }
-                                        }
-
-                                        DropdownMenu(
-                                            expanded = endTimeExpanded,
-                                            onDismissRequest = { endTimeExpanded = false },
-                                            containerColor = Color.White
-                                        ) {
-                                            uiState.timeOptions.forEach { option ->
-                                                DropdownMenuItem(
-                                                    text = { Text(text = option, fontSize = 13.sp, color = DarkMaroonText) },
-                                                    colors = MenuDefaults.itemColors(
-                                                        textColor = DarkMaroonText
-                                                    ),
-                                                    onClick = {
-                                                        onEndTimeSelect(option)
-                                                        endTimeExpanded = false
-                                                    }
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(10.dp))
-
-                            Text(
-                                text = uiState.timezoneNote,
-                                fontSize = 11.sp,
-                                color = MutedBodyText
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Text(
-                        text = "Monthly tuition",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = DarkMaroonText
+                    BatchFormField(
+                        label = "Monthly tuition",
+                        value = uiState.monthlyTuition,
+                        onValueChange = onTuitionChange
                     )
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = CardBackground),
-                        border = BorderStroke(1.dp, CardBorder),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Box(modifier = Modifier.padding(14.dp)) {
-                            BasicTextField(
-                                value = uiState.monthlyTuition,
-                                onValueChange = onTuitionChange,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(NrityaShapeTokens.Badge)
                             .clickable { onToggleNotify() }
+                            .padding(vertical = spacing.xs)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(20.dp)
-                                .clip(CircleShape)
-                                .background(if (uiState.notifyStudentsChecked) Color(0xFF2E7D32) else Color.Transparent),
-                            contentAlignment = Alignment.Center
-                        ) {
+                        Canvas(modifier = Modifier.size(22.dp)) {
+                            val r = size.width / 2
                             if (uiState.notifyStudentsChecked) {
-                                Canvas(modifier = Modifier.size(12.dp)) {
-                                    val w = size.width
-                                    val h = size.height
-                                    drawLine(color = Color.White, start = Offset(0f, h * 0.55f), end = Offset(w * 0.38f, h * 0.9f), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
-                                    drawLine(color = Color.White, start = Offset(w * 0.38f, h * 0.9f), end = Offset(w, h * 0.15f), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
-                                }
+                                drawCircle(color = extended.success, radius = r)
+                                drawPath(
+                                    path = Path().apply {
+                                        moveTo(r * 0.5f, r)
+                                        lineTo(r * 0.85f, r * 1.35f)
+                                        lineTo(r * 1.5f, r * 0.65f)
+                                    },
+                                    color = extended.onSuccess,
+                                    style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+                                )
+                            } else {
+                                drawCircle(
+                                    color = extended.cardBorder,
+                                    radius = r,
+                                    style = Stroke(width = 1.6.dp.toPx())
+                                )
                             }
                         }
 
-                        Spacer(modifier = Modifier.width(10.dp))
+                        Spacer(modifier = Modifier.width(spacing.sm))
 
                         Text(
                             text = "Notify students and linked parents of changes",
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = DarkMaroonText
+                            color = scheme.onSurface
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(spacing.sm))
 
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = SoftLavenderBadge),
-                        modifier = Modifier.fillMaxWidth()
+                    NrityaTintedCard(
+                        shape = NrityaShapeTokens.CardNested,
+                        contentPadding = PaddingValues(spacing.md)
                     ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(28.dp)
+                                    .size(32.dp)
                                     .clip(CircleShape)
-                                    .background(CardBackground),
+                                    .background(scheme.surface),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Canvas(modifier = Modifier.size(14.dp)) {
@@ -1700,191 +1091,144 @@ fun ManageBatchesContent(
                                                 )
                                             )
                                         },
-                                        color = DeepPlum,
-                                        style = Stroke(width = 1.5.dp.toPx())
+                                        color = scheme.primary,
+                                        style = Stroke(width = 1.6.dp.toPx())
                                     )
                                 }
                             }
 
-                            Spacer(modifier = Modifier.width(10.dp))
+                            Spacer(modifier = Modifier.width(spacing.sm))
 
                             Text(
                                 text = if (uiState.isSaved) "Batch and schedule saved successfully!" else uiState.conflictNotice,
-                                fontSize = 12.sp,
-                                lineHeight = 17.sp,
-                                color = DeepPlum
+                                style = MaterialTheme.typography.bodySmall,
+                                color = scheme.onPrimaryContainer
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(spacing.lg))
 
-                    OutlinedButton(
+                    NrityaPrimaryButton(
+                        text = when {
+                            uiState.isSavingBatch -> "Saving..."
+                            uiState.isCreateBatchMode -> "Create Batch & Schedule"
+                            uiState.isSaved -> "Saved ✓"
+                            else -> "Save batch & schedule"
+                        },
                         onClick = onSaveBatchClick,
                         enabled = !uiState.isSavingBatch,
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = SoftLavenderBadge,
-                            contentColor = DeepPlum
-                        ),
-                        border = BorderStroke(1.dp, CardBorder),
-                        shape = RoundedCornerShape(24.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                    ) {
-                        Row(
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = if (uiState.isSavingBatch) "Saving..." else (if (uiState.isCreateBatchMode) "Create Batch & Schedule" else (if (uiState.isSaved) "Saved ✓" else "Save batch & schedule")),
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = DeepPlum
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Canvas(modifier = Modifier.size(16.dp)) {
-                                val w = size.width
-                                val h = size.height
-                                val stroke = 2.dp.toPx()
-                                drawLine(color = DeepPlum, start = Offset(0f, h * 0.55f), end = Offset(w * 0.38f, h * 0.9f), strokeWidth = stroke, cap = StrokeCap.Round)
-                                drawLine(color = DeepPlum, start = Offset(w * 0.38f, h * 0.9f), end = Offset(w, h * 0.15f), strokeWidth = stroke, cap = StrokeCap.Round)
-                            }
-                        }
-                    }
-
-                    if (!uiState.isCreateBatchMode) {
-                        Spacer(modifier = Modifier.height(22.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Batch Enrolled Students",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = DarkMaroonText
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = "${uiState.batchRosterStudents.size} students currently assigned",
-                                    fontSize = 11.sp,
-                                    color = MutedBodyText
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.width(8.dp))
-
-                            OutlinedButton(
-                                onClick = onOpenAssignStudentDialog,
-                                colors = ButtonDefaults.outlinedButtonColors(containerColor = SoftLavenderBadge, contentColor = DeepPlum),
-                                border = BorderStroke(1.dp, CardBorder),
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.height(34.dp)
-                            ) {
-                                Text(
-                                    text = "+ Assign Student",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = DeepPlum
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        if (uiState.isRosterLoading) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                CircularProgressIndicator(modifier = Modifier.size(20.dp), color = DeepPlum, strokeWidth = 2.dp)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Loading batch students...", fontSize = 12.sp, color = MutedBodyText)
-                            }
-                        } else if (uiState.batchRosterStudents.isEmpty()) {
-                            Card(
-                                shape = RoundedCornerShape(16.dp),
-                                colors = CardDefaults.cardColors(containerColor = CardBackground),
-                                border = BorderStroke(1.dp, CardBorder),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Box(modifier = Modifier.padding(18.dp), contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = "No students enrolled in this batch yet. Tap '+ Assign Student' to enroll a student.",
-                                        fontSize = 12.sp,
-                                        color = MutedBodyText
-                                    )
+                        isLoading = uiState.isSavingBatch,
+                        leadingContent = if (!uiState.isSavingBatch) {
+                            {
+                                Canvas(modifier = Modifier.size(15.dp)) {
+                                    val w = size.width
+                                    val h = size.height
+                                    val stroke = 2.dp.toPx()
+                                    drawLine(color = scheme.onPrimary, start = Offset(0f, h * 0.55f), end = Offset(w * 0.38f, h * 0.9f), strokeWidth = stroke, cap = StrokeCap.Round)
+                                    drawLine(color = scheme.onPrimary, start = Offset(w * 0.38f, h * 0.9f), end = Offset(w, h * 0.15f), strokeWidth = stroke, cap = StrokeCap.Round)
                                 }
+                                Spacer(modifier = Modifier.width(spacing.xs))
                             }
                         } else {
-                            Card(
-                                shape = RoundedCornerShape(18.dp),
-                                colors = CardDefaults.cardColors(containerColor = CardBackground),
-                                border = BorderStroke(1.dp, CardBorder),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(modifier = Modifier.fillMaxWidth()) {
-                                    uiState.batchRosterStudents.forEachIndexed { index, student ->
+                            null
+                        }
+                    )
+
+                    if (!uiState.isCreateBatchMode) {
+                        Spacer(modifier = Modifier.height(spacing.xl))
+
+                        NrityaSectionHeader(
+                            title = "Batch Enrolled Students",
+                            subtitle = "${uiState.batchRosterStudents.size} students currently assigned",
+                            useEditorialSerif = true,
+                            trailingContent = {
+                                NrityaSecondaryButton(
+                                    text = "+ Assign Student",
+                                    onClick = onOpenAssignStudentDialog,
+                                    fillMaxWidth = false,
+                                    minHeight = 36.dp,
+                                    shape = NrityaShapeTokens.Pill
+                                )
+                            }
+                        )
+
+                        Spacer(modifier = Modifier.height(spacing.sm))
+
+                        if (uiState.isRosterLoading) {
+                            NrityaLoadingIndicator(
+                                message = "Loading batch students...",
+                                inline = true
+                            )
+                        } else if (uiState.batchRosterStudents.isEmpty()) {
+                            NrityaEmptyState(
+                                title = "No students enrolled yet",
+                                description = "Tap '+ Assign Student' above to enroll a student into this batch."
+                            )
+                        } else {
+                            NrityaCard(contentPadding = PaddingValues(0.dp)) {
+                                uiState.batchRosterStudents.forEachIndexed { index, student ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .defaultMinSize(minHeight = 56.dp)
+                                            .padding(spacing.md),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
                                         Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(14.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.weight(1f)
                                         ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                modifier = Modifier.weight(1f)
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(38.dp)
+                                                    .clip(CircleShape)
+                                                    .background(scheme.primaryContainer),
+                                                contentAlignment = Alignment.Center
                                             ) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(36.dp)
-                                                        .clip(CircleShape)
-                                                        .background(SoftLavenderBadge),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Text(
-                                                        text = student.initials,
-                                                        fontSize = 12.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = DeepPlum
-                                                    )
-                                                }
-                                                Spacer(modifier = Modifier.width(10.dp))
-                                                Column {
-                                                    Text(
-                                                        text = student.name,
-                                                        fontSize = 13.sp,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        color = DarkMaroonText
-                                                    )
-                                                    Text(
-                                                        text = student.attendanceSummary ?: student.username,
-                                                        fontSize = 11.sp,
-                                                        color = MutedBodyText
-                                                    )
-                                                }
+                                                Text(
+                                                    text = student.initials,
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = scheme.primary
+                                                )
                                             }
-
-                                            OutlinedButton(
-                                                onClick = { onOpenRemoveStudentConfirmDialog(student.numericId, student.name) },
-                                                colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = Color(0xFFC62828)),
-                                                border = BorderStroke(1.dp, Color(0xFFFFCDD2)),
-                                                shape = RoundedCornerShape(10.dp),
-                                                modifier = Modifier.height(30.dp)
-                                            ) {
-                                                Text(text = "Remove", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
+                                            Spacer(modifier = Modifier.width(spacing.sm))
+                                            Column {
+                                                Text(
+                                                    text = student.name,
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = scheme.onSurface
+                                                )
+                                                Text(
+                                                    text = student.attendanceSummary ?: student.username,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = scheme.onSurfaceVariant
+                                                )
                                             }
                                         }
 
-                                        if (index < uiState.batchRosterStudents.size - 1) {
-                                            HorizontalDivider(color = CardBorder, thickness = 1.dp, modifier = Modifier.padding(horizontal = 14.dp))
-                                        }
+                                        Spacer(modifier = Modifier.width(spacing.xs))
+
+                                        NrityaSecondaryButton(
+                                            text = "Remove",
+                                            onClick = { onOpenRemoveStudentConfirmDialog(student.numericId, student.name) },
+                                            fillMaxWidth = false,
+                                            contentColor = extended.error,
+                                            borderColor = extended.errorBorder,
+                                            minHeight = 36.dp,
+                                            shape = NrityaShapeTokens.Badge
+                                        )
+                                    }
+
+                                    if (index < uiState.batchRosterStudents.size - 1) {
+                                        HorizontalDivider(
+                                            color = extended.cardBorder,
+                                            thickness = 1.dp,
+                                            modifier = Modifier.padding(horizontal = spacing.md)
+                                        )
                                     }
                                 }
                             }
@@ -1892,66 +1236,79 @@ fun ManageBatchesContent(
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.height(20.dp))
         }
     }
 
     if (uiState.showAssignStudentDialog) {
         AlertDialog(
             onDismissRequest = onCloseAssignStudentDialog,
-            containerColor = CreamBackground,
+            containerColor = scheme.surface,
+            shape = NrityaShapeTokens.CardDefault,
             title = {
                 Text(
                     text = "Assign Student to ${uiState.selectedBatchName}",
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
-                    color = DarkMaroonText
+                    color = scheme.onSurface
                 )
             },
             text = {
                 Column {
                     Text(
                         text = "Select an academy student to enroll into this batch roster:",
-                        fontSize = 12.sp,
-                        color = MutedBodyText
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(spacing.sm))
 
                     val allStudents = uiState.studentsList
                     if (allStudents.isEmpty()) {
-                        Text("No students available. Please create a student first.", fontSize = 12.sp, color = MutedBodyText)
+                        Text(
+                            text = "No students available. Please create a student first.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurfaceVariant
+                        )
                     } else {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(220.dp)
                                 .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            verticalArrangement = Arrangement.spacedBy(spacing.xs)
                         ) {
                             allStudents.forEach { student ->
                                 val isSelected = uiState.selectedStudentIdToAssign == student.numericId
-                                Card(
-                                    shape = RoundedCornerShape(10.dp),
-                                    colors = CardDefaults.cardColors(containerColor = if (isSelected) SoftLavenderBadge else CardBackground),
-                                    border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, if (isSelected) DeepPlum else CardBorder),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { student.numericId?.let { onSelectStudentToAssign(it) } }
+                                NrityaCard(
+                                    onClick = { student.numericId?.let { onSelectStudentToAssign(it) } },
+                                    containerColor = if (isSelected) scheme.primaryContainer else extended.warmSurface,
+                                    borderColor = if (isSelected) scheme.primary else extended.cardBorder,
+                                    borderWidth = if (isSelected) 1.5.dp else 1.dp,
+                                    shape = NrityaShapeTokens.Badge,
+                                    contentPadding = PaddingValues(spacing.sm)
                                 ) {
                                     Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(10.dp),
+                                        modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Column {
-                                            Text(text = student.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = DarkMaroonText)
-                                            Text(text = "Current: ${student.batchName}", fontSize = 10.sp, color = MutedBodyText)
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = student.name,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = if (isSelected) scheme.onPrimaryContainer else scheme.onSurface
+                                            )
+                                            Text(
+                                                text = "Current: ${student.batchName}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = scheme.onSurfaceVariant
+                                            )
                                         }
                                         if (isSelected) {
-                                            Text(text = "✓ Selected", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DeepPlum)
+                                            NrityaStatusBadge(
+                                                text = "✓ Selected",
+                                                tone = NrityaStatusTone.Plum
+                                            )
                                         }
                                     }
                                 }
@@ -1960,39 +1317,35 @@ fun ManageBatchesContent(
                     }
 
                     if (uiState.assignStudentError != null) {
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(spacing.xs))
                         Text(
-                            text = uiState.assignStudentError ?: "",
-                            color = Color(0xFFC62828),
-                            fontSize = 12.sp,
+                            text = uiState.assignStudentError.orEmpty(),
+                            color = extended.error,
+                            style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium
                         )
                     }
                 }
             },
             confirmButton = {
-                Button(
+                NrityaPrimaryButton(
+                    text = if (uiState.isAssigningStudent) "Enrolling..." else "Confirm Enrollment",
                     onClick = onConfirmAssignStudent,
                     enabled = !uiState.isAssigningStudent && uiState.selectedStudentIdToAssign != null,
-                    colors = ButtonDefaults.buttonColors(containerColor = DeepPlum, contentColor = Color.White),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text(
-                        text = if (uiState.isAssigningStudent) "Enrolling..." else "Confirm Enrollment",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                    isLoading = uiState.isAssigningStudent,
+                    fillMaxWidth = false,
+                    minHeight = NrityaSpacing.compactButtonHeight,
+                    shape = NrityaShapeTokens.ButtonCompact
+                )
             },
             dismissButton = {
-                OutlinedButton(
+                NrityaSecondaryButton(
+                    text = "Cancel",
                     onClick = onCloseAssignStudentDialog,
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkMaroonText),
-                    border = BorderStroke(1.dp, CardBorder),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("Cancel", fontSize = 12.sp)
-                }
+                    fillMaxWidth = false,
+                    minHeight = NrityaSpacing.compactButtonHeight,
+                    shape = NrityaShapeTokens.ButtonCompact
+                )
             }
         )
     }
@@ -2000,53 +1353,52 @@ fun ManageBatchesContent(
     if (uiState.showRemoveStudentConfirmDialog) {
         AlertDialog(
             onDismissRequest = onCloseRemoveStudentConfirmDialog,
-            containerColor = CreamBackground,
+            containerColor = scheme.surface,
+            shape = NrityaShapeTokens.CardDefault,
             title = {
                 Text(
                     text = "Remove Student from Batch?",
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
-                    color = DarkMaroonText
+                    color = scheme.onSurface
                 )
             },
             text = {
                 Column {
                     Text(
                         text = "Are you sure you want to remove ${uiState.studentToRemoveName} from ${uiState.selectedBatchName}?",
-                        fontSize = 13.sp,
-                        color = DarkMaroonText
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = scheme.onSurface
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(spacing.xxs))
                     Text(
                         text = "The student will be unenrolled from this batch. Their user account and attendance history will remain safe.",
-                        fontSize = 11.sp,
-                        color = MutedBodyText
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant
                     )
                 }
             },
             confirmButton = {
-                Button(
+                NrityaPrimaryButton(
+                    text = if (uiState.isRemovingStudent) "Removing..." else "Remove Student",
                     onClick = onConfirmRemoveStudent,
                     enabled = !uiState.isRemovingStudent,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828), contentColor = Color.White),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text(
-                        text = if (uiState.isRemovingStudent) "Removing..." else "Remove Student",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                    isLoading = uiState.isRemovingStudent,
+                    fillMaxWidth = false,
+                    containerColor = extended.error,
+                    contentColor = extended.onError,
+                    minHeight = NrityaSpacing.compactButtonHeight,
+                    shape = NrityaShapeTokens.ButtonCompact
+                )
             },
             dismissButton = {
-                OutlinedButton(
+                NrityaSecondaryButton(
+                    text = "Cancel",
                     onClick = onCloseRemoveStudentConfirmDialog,
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkMaroonText),
-                    border = BorderStroke(1.dp, CardBorder),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("Cancel", fontSize = 12.sp)
-                }
+                    fillMaxWidth = false,
+                    minHeight = NrityaSpacing.compactButtonHeight,
+                    shape = NrityaShapeTokens.ButtonCompact
+                )
             }
         )
     }
@@ -2054,91 +1406,266 @@ fun ManageBatchesContent(
     if (uiState.showResetPasswordDialog) {
         AlertDialog(
             onDismissRequest = onDismissResetPasswordDialog,
-            containerColor = CreamBackground,
+            containerColor = scheme.surface,
+            shape = NrityaShapeTokens.CardDefault,
             title = {
                 Text(
                     text = "Reset User Password",
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
-                    color = DarkMaroonText
+                    color = scheme.onSurface
                 )
             },
             text = {
                 Column {
                     Text(
                         text = "Reset password for ${uiState.resetTargetUserName} (${uiState.resetTargetUserRole.replaceFirstChar { it.uppercase() }}).",
-                        fontSize = 13.sp,
+                        style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = DarkMaroonText
+                        color = scheme.onSurface
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(spacing.xxs))
                     Text(
                         text = "All active authentication tokens for this user will be revoked immediately.",
-                        fontSize = 11.sp,
-                        color = MutedBodyText
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = "New Password (min 8 characters)",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = DarkMaroonText
+                    Spacer(modifier = Modifier.height(spacing.sm))
+                    BatchFormField(
+                        label = "New Password (min 8 characters)",
+                        value = uiState.newPasswordInput,
+                        onValueChange = onResetPasswordInputChange
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Card(
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = CardBackground),
-                        border = BorderStroke(1.dp, CardBorder),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Box(modifier = Modifier.padding(12.dp)) {
-                            BasicTextField(
-                                value = uiState.newPasswordInput,
-                                onValueChange = onResetPasswordInputChange,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
                     if (uiState.resetPasswordError != null) {
-                        Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = uiState.resetPasswordError ?: "",
-                            color = Color(0xFFC62828),
-                            fontSize = 12.sp,
+                            text = uiState.resetPasswordError.orEmpty(),
+                            color = extended.error,
+                            style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium
                         )
                     }
                 }
             },
             confirmButton = {
-                Button(
+                NrityaPrimaryButton(
+                    text = if (uiState.isResettingPassword) "Resetting..." else "Confirm Reset",
                     onClick = onConfirmResetPassword,
                     enabled = !uiState.isResettingPassword && uiState.newPasswordInput.length >= 8,
-                    colors = ButtonDefaults.buttonColors(containerColor = DeepPlum, contentColor = Color.White),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text(
-                        text = if (uiState.isResettingPassword) "Resetting..." else "Confirm Reset",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                    isLoading = uiState.isResettingPassword,
+                    fillMaxWidth = false,
+                    minHeight = NrityaSpacing.compactButtonHeight,
+                    shape = NrityaShapeTokens.ButtonCompact
+                )
             },
             dismissButton = {
-                OutlinedButton(
+                NrityaSecondaryButton(
+                    text = "Cancel",
                     onClick = onDismissResetPasswordDialog,
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkMaroonText),
-                    border = BorderStroke(1.dp, CardBorder),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("Cancel", fontSize = 13.sp)
-                }
+                    fillMaxWidth = false,
+                    minHeight = NrityaSpacing.compactButtonHeight,
+                    shape = NrityaShapeTokens.ButtonCompact
+                )
             }
         )
     }
 }
 
+@Composable
+private fun batchFieldColors(): TextFieldColors {
+    val scheme = MaterialTheme.colorScheme
+    val extended = NrityaTheme.colors
+    return OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = scheme.surface,
+        unfocusedContainerColor = scheme.surface,
+        focusedTextColor = scheme.onSurface,
+        unfocusedTextColor = scheme.onSurface,
+        focusedBorderColor = scheme.primary,
+        unfocusedBorderColor = extended.cardBorder,
+        cursorColor = scheme.primary
+    )
+}
+
+@Composable
+private fun BatchFormField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    val spacing = NrityaTheme.spacing
+
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.Bold,
+        color = scheme.onSurface
+    )
+    Spacer(modifier = Modifier.height(spacing.xxs))
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        singleLine = true,
+        shape = NrityaShapeTokens.Badge,
+        colors = batchFieldColors(),
+        modifier = Modifier.fillMaxWidth()
+    )
+    Spacer(modifier = Modifier.height(spacing.sm))
+}
+
+@Composable
+private fun BatchDropdownSelector(
+    selectedValue: String,
+    options: List<String>,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    onSelect: (String) -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+
+    Box(modifier = Modifier.fillMaxWidth()) {
+        NrityaCard(
+            onClick = { onExpandedChange(true) },
+            shape = NrityaShapeTokens.Badge,
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = selectedValue,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Canvas(modifier = Modifier.size(10.dp)) {
+                    val stroke = 1.6.dp.toPx()
+                    drawLine(
+                        color = scheme.primary,
+                        start = Offset(0f, size.height * 0.3f),
+                        end = Offset(size.width * 0.5f, size.height * 0.8f),
+                        strokeWidth = stroke,
+                        cap = StrokeCap.Round
+                    )
+                    drawLine(
+                        color = scheme.primary,
+                        start = Offset(size.width * 0.5f, size.height * 0.8f),
+                        end = Offset(size.width, size.height * 0.3f),
+                        strokeWidth = stroke,
+                        cap = StrokeCap.Round
+                    )
+                }
+            }
+        }
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { onExpandedChange(false) },
+            containerColor = scheme.surface
+        ) {
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = option,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurface
+                        )
+                    },
+                    colors = MenuDefaults.itemColors(textColor = scheme.onSurface),
+                    onClick = {
+                        onSelect(option)
+                        onExpandedChange(false)
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BatchTimeDropdown(
+    selectedTime: String,
+    timeOptions: List<String>,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    onSelect: (String) -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+
+    Box(modifier = Modifier.fillMaxWidth()) {
+        NrityaCard(
+            onClick = { onExpandedChange(true) },
+            shape = NrityaShapeTokens.Badge,
+            contentPadding = PaddingValues(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = selectedTime,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = scheme.onSurface
+                )
+                Canvas(modifier = Modifier.size(14.dp)) {
+                    drawCircle(
+                        color = scheme.primary,
+                        radius = size.width / 2f,
+                        style = Stroke(width = 1.5.dp.toPx())
+                    )
+                    drawLine(
+                        color = scheme.primary,
+                        start = Offset(size.width / 2f, size.height / 2f),
+                        end = Offset(size.width / 2f, size.height * 0.2f),
+                        strokeWidth = 1.5.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawLine(
+                        color = scheme.primary,
+                        start = Offset(size.width / 2f, size.height / 2f),
+                        end = Offset(size.width * 0.75f, size.height / 2f),
+                        strokeWidth = 1.5.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                }
+            }
+        }
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { onExpandedChange(false) },
+            containerColor = scheme.surface
+        ) {
+            timeOptions.forEach { option ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = option,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = scheme.onSurface
+                        )
+                    },
+                    colors = MenuDefaults.itemColors(textColor = scheme.onSurface),
+                    onClick = {
+                        onSelect(option)
+                        onExpandedChange(false)
+                    }
+                )
+            }
+        }
+    }
+}
+
 @Preview(showBackground = true)
+@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun ManageBatchesScreenPreview() {
     NritahubTheme {
