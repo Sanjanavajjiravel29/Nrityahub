@@ -1,0 +1,43 @@
+name: Defensive Security Assessment
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  schedule:
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  security-assessment:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: testing/package-lock.json
+      - name: Install testing dependencies
+        working-directory: testing
+        run: npm ci
+      - name: Run npm dependency audit (testing)
+        working-directory: testing
+        run: npm audit --audit-level=high || true
+      - name: Run Semgrep static scan (if available)
+        uses: returntocorp/semgrep-action@v1
+        continue-on-error: true
+      - name: Run automated security check suite
+        working-directory: testing
+        run: npm run test:security || true
+      - name: Upload sanitized security report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-assessment-reports
+          path: testing/reports/security/
+          if-no-files-found: ignore

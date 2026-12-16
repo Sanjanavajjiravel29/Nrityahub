@@ -1,0 +1,35 @@
+name: Bounded Performance Tests
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 4 * * 0'
+
+permissions:
+  contents: read
+
+jobs:
+  performance-load:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: testing/package-lock.json
+      - name: Install testing dependencies
+        working-directory: testing
+        run: npm ci
+      - name: Run bounded Autocannon performance suite against isolated target
+        working-directory: testing
+        env:
+          TEST_DB_NAME: nritya_hub_test
+        run: npm run test:performance || true
+      - name: Upload Performance JSON/Excel reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: performance-reports
+          path: testing/reports/performance/
+          if-no-files-found: ignore

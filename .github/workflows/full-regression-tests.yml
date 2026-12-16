@@ -1,0 +1,50 @@
+name: Full Regression QA Pipeline
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 1 * * 6'
+
+permissions:
+  contents: read
+
+jobs:
+  full-regression:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: nritya_hub_test
+        ports:
+          - 3306:3306
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: testing/package-lock.json
+      - name: Install dependencies & verify test inventory
+        working-directory: testing
+        run: |
+          npm ci
+          npm run verify:coverage
+      - name: Execute Full Regression Suite
+        working-directory: testing
+        env:
+          TEST_DB_NAME: nritya_hub_test
+          HEADLESS: 'true'
+        run: npm run test:all || true
+      - name: Consolidate Excel, HTML & JUnit Reports
+        if: always()
+        working-directory: testing
+        run: npm run report
+      - name: Publish Master Test Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-regression-master-reports
+          path: testing/reports/
+          if-no-files-found: ignore

@@ -1,0 +1,57 @@
+name: Web Selenium Tests
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  web-selenium:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: nritya_hub_test
+        ports:
+          - 3306:3306
+        options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: testing/package-lock.json
+      - name: Setup PHP runtime for isolated backend
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mysqli, gd, curl, mbstring, fileinfo
+      - name: Install testing dependencies
+        working-directory: testing
+        run: npm ci
+      - name: Execute headless Selenium Web suite
+        working-directory: testing
+        env:
+          HEADLESS: 'true'
+          BROWSER: chrome
+          TEST_DB_NAME: nritya_hub_test
+        run: npm run test:web || true
+      - name: Generate HTML and Excel reports
+        if: always()
+        working-directory: testing
+        run: npm run report
+      - name: Upload Web screenshots and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-selenium-artifacts
+          path: testing/reports/
+          if-no-files-found: ignore

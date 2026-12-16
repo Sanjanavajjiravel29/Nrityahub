@@ -1,0 +1,9 @@
+node_modules/
+.env
+.sandbox-backend/
+.sandbox-apache-logs/
+config/drivers/
+reports/
+!reports/.gitkeep
+*.log
+*.tmp
