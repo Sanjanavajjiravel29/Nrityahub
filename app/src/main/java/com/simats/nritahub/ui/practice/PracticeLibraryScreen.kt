@@ -65,6 +65,7 @@ import com.simats.nritahub.ui.components.NrityaStatusBadge
 import com.simats.nritahub.ui.components.NrityaStatusTone
 import com.simats.nritahub.ui.components.NrityaTalaRhythmLine
 import com.simats.nritahub.ui.components.NrityaTempleCrestBadge
+import com.simats.nritahub.ui.components.NrityaTintedCard
 import com.simats.nritahub.ui.home.HomeTab
 import com.simats.nritahub.ui.home.TabIcon
 import com.simats.nritahub.ui.theme.NritahubTheme
@@ -77,7 +78,8 @@ fun PracticeLibraryScreen(
     onNavigateToHome: () -> Unit,
     onNavigateToAssignment: (Int) -> Unit,
     onNavigateToSchedule: () -> Unit = {},
-    onNavigateToProgress: () -> Unit = {}
+    onNavigateToProgress: () -> Unit = {},
+    onNavigateToAdavuLearning: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -99,6 +101,7 @@ fun PracticeLibraryScreen(
         uiState = uiState,
         onAssignmentClick = viewModel::onAssignmentClicked,
         onRetryClick = viewModel::loadDailySadhana,
+        onAdavuLearningClick = onNavigateToAdavuLearning,
         onTabSelect = { tab ->
             when (tab) {
                 HomeTab.HOME -> onNavigateToHome()
@@ -115,6 +118,7 @@ fun PracticeLibraryContent(
     uiState: PracticeLibraryUiState,
     onAssignmentClick: (Int) -> Unit,
     onRetryClick: () -> Unit = {},
+    onAdavuLearningClick: () -> Unit = {},
     onTabSelect: (HomeTab) -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -170,6 +174,11 @@ fun PracticeLibraryContent(
 
             // Classical Bharatanatyam Hasta Mudras Showcase
             PracticeHastaMudrasShowcase(isLightTheme = isLightTheme)
+
+            Spacer(modifier = Modifier.height(spacing.md))
+
+            // Compact entry to Guided Adavu Learning (separate from assigned homework)
+            GuidedAdavuEntryCard(onClick = onAdavuLearningClick)
 
             Spacer(modifier = Modifier.height(spacing.lg))
 
@@ -351,6 +360,53 @@ private fun PracticeHastaMudrasShowcase(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun GuidedAdavuEntryCard(
+    onClick: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    val extended = NrityaTheme.colors
+    val spacing = NrityaTheme.spacing
+
+    NrityaTintedCard(
+        onClick = onClick,
+        useWarmAlternate = true,
+        contentPadding = PaddingValues(spacing.cardPaddingCompact)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "GUIDED ADAVU PATH",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = extended.onGoldContainer
+                )
+                Spacer(modifier = Modifier.height(spacing.xxs))
+                Text(
+                    text = "Guided Adavu Learning",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = scheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(spacing.xxs))
+                Text(
+                    text = "Step-by-step Adavu videos, criteria & star progression",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant
+                )
+            }
+            Spacer(modifier = Modifier.width(spacing.sm))
+            NrityaStatusBadge(
+                text = "Explore \u2192",
+                tone = NrityaStatusTone.Gold,
+                bordered = true
+            )
         }
     }
 }

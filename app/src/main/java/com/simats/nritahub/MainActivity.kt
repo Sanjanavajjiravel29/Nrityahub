@@ -29,6 +29,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.simats.nritahub.data.session.UserSessionManager
 import com.simats.nritahub.ui.academy.JoinAcademyScreen
+import com.simats.nritahub.ui.adavu.AdavuDetailScreen
+import com.simats.nritahub.ui.adavu.AdavuPathScreen
 import com.simats.nritahub.ui.admin.AdministratorDashboardScreen
 import com.simats.nritahub.ui.adminprofile.AdministratorProfileScreen
 import com.simats.nritahub.ui.adminprograms.AdminProgramsScreen
@@ -61,6 +63,8 @@ enum class Screen {
     StudentHome,            // Page 7
     ClassSchedule,          // Page 8
     PracticeLibrary,        // Page 10
+    AdavuPath,              // Guided Adavu Learning progression
+    AdavuDetail,            // Guided Adavu lesson details & criteria
     SubmitAssignment,       // Page 13
     MyProgress,             // Page 14
     AttendanceHistory,      // Page 15
@@ -160,6 +164,7 @@ fun NrityaHubApp(
     var selectedPracticeHomeworkId by remember { mutableStateOf<Int?>(null) }
     var selectedRosterBatchId by remember { mutableStateOf<Int?>(null) }
     var selectedRosterStudentId by remember { mutableStateOf<Int?>(null) }
+    var selectedAdavuId by remember { mutableStateOf<Int?>(null) }
     val coroutineScope = rememberCoroutineScope()
     val authRepository = remember { AuthRepository() }
     val notificationRepository = remember { NotificationRepository() }
@@ -181,6 +186,8 @@ fun NrityaHubApp(
             selectedReviewSubmissionId = null
         } else if (currentScreen == Screen.SubmitAssignment) {
             selectedPracticeHomeworkId = null
+        } else if (currentScreen == Screen.AdavuDetail) {
+            selectedAdavuId = null
         }
         backStack = NotificationBackStack.pop(backStack)
     }
@@ -204,6 +211,7 @@ fun NrityaHubApp(
                 selectedReviewSubmissionId = null
                 selectedRosterBatchId = null
                 selectedRosterStudentId = null
+                selectedAdavuId = null
                 replaceRoot(Screen.JoinAcademy)
             }
         }
@@ -377,7 +385,30 @@ fun NrityaHubApp(
                         pushScreen(Screen.SubmitAssignment)
                     },
                     onNavigateToSchedule = { switchTopLevel(Screen.ClassSchedule) },
-                    onNavigateToProgress = { switchTopLevel(Screen.MyProgress) }
+                    onNavigateToProgress = { switchTopLevel(Screen.MyProgress) },
+                    onNavigateToAdavuLearning = { pushScreen(Screen.AdavuPath) }
+                )
+            }
+        }
+        Screen.AdavuPath -> {
+            val activeUserId = sessionManager.getUserId()
+            androidx.compose.runtime.key(activeUserId) {
+                AdavuPathScreen(
+                    onBackToPrevious = popBack,
+                    onNavigateToAdavuDetail = { adavuId ->
+                        selectedAdavuId = adavuId
+                        pushScreen(Screen.AdavuDetail)
+                    }
+                )
+            }
+        }
+        Screen.AdavuDetail -> {
+            val activeUserId = sessionManager.getUserId()
+            val targetAdavuId = selectedAdavuId ?: 0
+            androidx.compose.runtime.key(activeUserId, targetAdavuId) {
+                AdavuDetailScreen(
+                    adavuId = targetAdavuId,
+                    onBackToPrevious = popBack
                 )
             }
         }
